@@ -7,8 +7,12 @@ export const isDemo = () => !FIREBASE_CONFIG.apiKey || new URLSearchParams(locat
 
 const emptyData = () => Object.fromEntries([["settings", {}], ...COLLECTIONS.map((c) => [c, []])]);
 
-export const travelerByEmail = (email) =>
-  TRAVELERS.find((t) => t.email && email && t.email.toLowerCase() === email.toLowerCase()) || null;
+export async function travelerByEmail(email) {
+  if (!email) return null;
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email.trim().toLowerCase()));
+  const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return TRAVELERS.find((t) => t.emailSha256 === hex) || null;
+}
 
 export function createStore() {
   return isDemo() ? new DemoStore() : new FirebaseStore();
@@ -55,13 +59,13 @@ class FirebaseStore extends BaseStore {
     }
     this.storage = S.getStorage(app);
     A.getRedirectResult(this.auth).catch((e) => console.warn(e));
-    A.onAuthStateChanged(this.auth, (u) => {
+    A.onAuthStateChanged(this.auth, async (u) => {
       this._unsubs?.forEach((f) => f());
       this._unsubs = [];
       if (!u) { this.me = null; return onAuth(null); }
-      const t = travelerByEmail(u.email);
+      const t = u.emailVerified ? await travelerByEmail(u.email) : null;
       if (!t) { this.me = null; return onAuth(null, "refused", u.email); }
-      this.me = { ...t, photo: u.photoURL };
+      this.me = { ...t, email: u.email, photo: u.photoURL };
       this.subscribe();
       onAuth(this.me);
     });

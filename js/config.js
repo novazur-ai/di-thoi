@@ -8,20 +8,21 @@
 // 1) Collez ici l'objet donné par la console Firebase
 //    (Paramètres du projet > Vos applications > Application Web > Configuration)
 export const FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: "",
+  apiKey: "AIzaSyCxvvJKvqYZR7pl2vI3RhP2RXw_U9-Dja0",
+  authDomain: "di-thoi-9ca99.firebaseapp.com",
+  projectId: "di-thoi-9ca99",
+  storageBucket: "di-thoi-9ca99.firebasestorage.app",
+  messagingSenderId: "65137474678",
+  appId: "1:65137474678:web:6000ab5815e0851f20f357",
 };
 
-// 2) Les deux voyageurs : mettez les adresses Gmail utilisées pour se connecter.
-//    Ce sont les seules adresses autorisées (pensez à les mettre aussi
-//    dans firestore.rules et storage.rules).
+// 2) Les deux voyageurs. Le dépôt GitHub étant public, les adresses Gmail
+//    ne sont PAS écrites ici : seule leur empreinte SHA-256 l'est
+//    (adresse en minuscules). La vraie barrière reste les règles Firebase,
+//    qui contiennent les adresses en clair et ne sont pas dans ce dépôt.
 export const TRAVELERS = [
-  { id: "theo", name: "Théo", email: "", color: "#0B6E5F" },
-  { id: "alessia", name: "Alessia", email: "", color: "#EA580C" },
+  { id: "theo", name: "Théo", emailSha256: "56fe8e038aca3213ed1f6e8df592565cc9e3c6f28c3b38d72976e18f3f3b9b15", color: "#0B6E5F" },
+  { id: "alessia", name: "Alessia", emailSha256: "078d8be2377e765bed7dcab2d22c93ccd09928c4d50db55bfc6cb42d1cc55101", color: "#EA580C" },
 ];
 
 // Identifiant du voyage dans la base (inutile de le changer)

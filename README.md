@@ -37,7 +37,7 @@ Tant que Firebase n'est pas branché, l'app s'ouvre en **mode démo** (données 
 Dans votre dépôt GitHub, ouvrez `js/config.js` › icône crayon :
 
 - collez les valeurs de `firebaseConfig` dans `FIREBASE_CONFIG` ;
-- mettez vos deux adresses Gmail dans `TRAVELERS` (les mêmes que dans les règles).
+- dans `TRAVELERS`, mettez l'empreinte SHA-256 de chaque adresse Gmail (en minuscules) plutôt que l'adresse elle-même, puisque le dépôt est public. Les adresses en clair vont uniquement dans les règles, collées dans la console Firebase.
 
 « Commit changes ». Une minute plus tard, l'app demande la connexion Google : seules vos deux adresses sont acceptées. Au premier lancement, les checklists de base (formalités, valises) sont créées automatiquement.
 
