@@ -1,0 +1,50 @@
+// Petits morceaux d'interface réutilisés par plusieurs écrans
+import { TRAVELERS } from "./config.js";
+import { esc, safeUrl, fmtShort, diffDays } from "./utils.js";
+import { I } from "./ui.js";
+
+export const trav = (id) => TRAVELERS.find((t) => t.id === id) || { id, name: id || "?", color: "#64748B" };
+
+export const avatar = (id, size = 30) => {
+  const t = trav(id);
+  return `<span class="avatar" style="width:${size}px;height:${size}px;background:${esc(t.color)};font-size:${Math.round(size * 0.42)}px" title="${esc(t.name)}">${esc(t.name[0] || "?")}</span>`;
+};
+
+export const STATUS = {
+  fait: ["Fait", "st-done"],
+  encours: ["En cours", "st-cur"],
+  avenir: ["À venir", "st-next"],
+};
+export const statusBadge = (st) => (STATUS[st] ? `<span class="status ${STATUS[st][1]}">${STATUS[st][0]}</span>` : "");
+
+export const nights = (s) => (s.arrive && s.depart ? diffDays(s.arrive, s.depart) : 0);
+export const stopDates = (s) =>
+  s.arrive ? `${fmtShort(s.arrive)}${s.depart ? " → " + fmtShort(s.depart) : ""}${nights(s) ? ` · ${nights(s)} nuit${nights(s) > 1 ? "s" : ""}` : ""}` : "Dates à préciser";
+
+export const extLink = (url, label, cls = "link") =>
+  safeUrl(url) ? `<a class="${cls}" href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${label}</a>` : "";
+
+export const uploadBtn = (kind, { date = "", label = "+ Photo", cls = "btn btn-primary", accept = "image/*" } = {}) =>
+  `<label class="${cls} upload">${esc(label)}<input type="file" ${kind === "photos" ? "multiple" : ""} accept="${accept}" data-upload="${kind}" data-date="${esc(date)}"></label>`;
+
+export function photoGrid(photos, { limit = 0, cls = "grid-photos" } = {}) {
+  const list = [...photos].sort((a, b) => (a.takenAt || a.createdAt || 0) - (b.takenAt || b.createdAt || 0));
+  const shown = limit ? list.slice(0, limit) : list;
+  const more = limit && list.length > limit ? list.length - limit : 0;
+  return `<div class="${cls}">${shown
+    .map(
+      (p, i) => `<button type="button" class="ph" data-act="photoOpen" data-id="${esc(p.id)}" aria-label="Voir la photo">
+        ${safeUrl(p.thumbUrl) ? `<img loading="lazy" src="${esc(safeUrl(p.thumbUrl))}" alt="">` : ""}
+        ${more && i === shown.length - 1 ? `<span class="ph-more">+${more}</span>` : ""}</button>`
+    )
+    .join("")}</div>`;
+}
+
+export const empty = (icon, title, text = "", action = "") =>
+  `<div class="empty">${icon}<strong>${esc(title)}</strong>${text ? `<p>${esc(text)}</p>` : ""}${action}</div>`;
+
+export const sectionHead = (title, action = "") =>
+  `<div class="sec-head"><h2>${esc(title)}</h2>${action}</div>`;
+
+export const addBtn = (act, label = "Ajouter", data = "") =>
+  `<button type="button" class="btn btn-soft btn-sm" data-act="${act}" ${data}>${I.plus} ${esc(label)}</button>`;

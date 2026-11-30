@@ -1,0 +1,267 @@
+// Écrans « Avant de partir » et « Réglages »
+import { TRAVELERS, TZ_HOME, TZ_TRIP } from "./config.js";
+import { esc, sortStops, daysOfTrip, diffDays, fmtShort, fmtFull, fmtDayLong, fmtClock, isISO, SLOTS, safeUrl, mapsLink, eur, uid, download } from "./utils.js";
+import { I, KIND_ICON, form, toast, confirmBox } from "./ui.js";
+import { trav, stopDates, extLink, uploadBtn, empty, sectionHead, addBtn, avatar } from "./parts.js";
+import { itemForm } from "./views-trip.js";
+
+const SEGMENTS = [
+  { value: "approche", label: "Trajet vers l'aéroport" },
+  { value: "aller", label: "Vol aller" },
+  { value: "interne", label: "Sur place (vol, train…)" },
+  { value: "retour", label: "Vol retour" },
+];
+const KINDS = [
+  { value: "vol", label: "Avion" }, { value: "train", label: "Train" }, { value: "voiture", label: "Voiture" },
+  { value: "bus", label: "Bus" }, { value: "grab", label: "Grab / taxi" }, { value: "autre", label: "Autre" },
+];
+
+// =====================================================================
+//  AVANT DE PARTIR
+// =====================================================================
+export function renderAvant(ctx) {
+  const { d, s, today, ui, me } = ctx;
+  const tasks = d.tasks;
+  const done = tasks.filter((t) => t.done).length;
+  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+  const days = daysOfTrip(s);
+
+  const countdown = days.length
+    ? today < days[0]
+      ? `<span class="big">J-${diffDays(today, days[0])}</span><span>Départ le ${esc(fmtFull(days[0]))} · retour le ${esc(fmtFull(days[days.length - 1]))}</span>`
+      : `<span class="big">${today > days[days.length - 1] ? "Terminé" : "C'est parti !"}</span><span>${esc(fmtFull(days[0]))} → ${esc(fmtFull(days[days.length - 1]))}</span>`
+    : `<span class="big">Dates à fixer</span><span><a class="link" href="#/reglages">Renseigner le départ et le retour</a></span>`;
+
+  // --- Trajets
+  const trs = [...d.transports].sort((a, b) => SEGMENTS.findIndex((x) => x.value === a.segment) - SEGMENTS.findIndex((x) => x.value === b.segment) || (a.date || "").localeCompare(b.date || "") || (a.time || "").localeCompare(b.time || ""));
+  const trHtml = trs.length
+    ? SEGMENTS.map((sg) => {
+        const list = trs.filter((t) => t.segment === sg.value);
+        if (!list.length) return "";
+        return `<div class="seg-k">${esc(sg.label)}</div>${list.map((t) => `<button type="button" class="tr" data-act="trEdit" data-id="${esc(t.id)}">
+          <span class="tr-ic">${KIND_ICON[t.kind] || I.pin}</span>
+          <span class="grow"><strong>${esc(t.from)} <span class="arrow">→</span> ${esc(t.to)}</strong>
+          <small>${t.date ? esc(fmtDayLong(t.date)) : "Date à préciser"}${t.time ? " · " + esc(t.time) : ""}${t.arrTime ? " → " + esc(t.arrTime) : ""}${t.ref ? " · " + esc(t.ref) : ""}</small></span>
+          <span class="status ${t.booked ? "st-done" : "st-warn"}">${t.booked ? "Réservé" : "À réserver"}</span></button>`).join("")}`;
+      }).join("")
+    : `<p class="muted">Ajoutez le trajet Nice → Milan, les vols aller/retour et les vols internes.</p>`;
+
+  // --- Hébergements (tirés des étapes)
+  const stops = sortStops(d.stops);
+  const hotelHtml = stops.length
+    ? stops.map((x) => `<button type="button" class="tr" data-act="stopEdit" data-id="${esc(x.id)}"><span class="tr-ic">${I.home}</span>
+        <span class="grow"><strong>${esc(x.hotelName || x.name)}</strong><small>${esc(x.name)} · ${esc(stopDates(x))}</small></span>
+        <span class="status ${x.hotelBooked ? "st-done" : "st-warn"}">${x.hotelBooked ? "Réservé" : "À réserver"}</span></button>`).join("")
+    : `<p class="muted">Les hébergements se renseignent dans chaque étape (onglet Carte).</p>`;
+
+  // --- Checklists
+  const taskRow = (t) => {
+    const late = !t.done && isISO(t.due) && t.due < today;
+    return `<div class="task ${t.done ? "done" : ""}"><input type="checkbox" class="chk" data-act="taskToggle" data-id="${esc(t.id)}" ${t.done ? "checked" : ""} aria-label="${esc(t.label)}">
+      <button type="button" class="task-l" data-act="taskEdit" data-id="${esc(t.id)}">${esc(t.label)}</button>
+      ${t.due ? `<span class="due ${late ? "late" : ""}">${late ? "en retard · " : "avant le "}${esc(fmtShort(t.due))}</span>` : ""}</div>`;
+  };
+  const form1 = tasks.filter((t) => t.list === "formalites").sort((a, b) => (a.done - b.done) || (a.due || "9").localeCompare(b.due || "9"));
+  const vt = ui.valiseTab || me?.id || TRAVELERS[0].id;
+  const val = tasks.filter((t) => t.list === "valise-" + vt);
+  const valDone = val.filter((t) => t.done).length;
+
+  // --- Idées & documents
+  const ideas = d.ideas;
+  const docs = [...d.docs].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  return `<div class="page">
+    <div class="page-head"><div><h1>Avant de partir</h1><p class="muted">${done} tâche${done > 1 ? "s" : ""} sur ${tasks.length} faites</p></div>
+      <div class="ring" style="--p:${pct}"><span>${pct}%</span></div></div>
+
+    <div class="card countdown">${countdown}
+      <div class="clocks"><span>France <b data-clock="${TZ_HOME}">${fmtClock(TZ_HOME)}</b></span><span>Vietnam <b data-clock="${TZ_TRIP}">${fmtClock(TZ_TRIP)}</b></span></div></div>
+
+    <section class="card">${sectionHead("Trajets et vols", addBtn("trAdd"))}${trHtml}</section>
+    <section class="card">${sectionHead("Hébergements")}${hotelHtml}</section>
+    <section class="card">${sectionHead("Formalités", addBtn("taskAdd", "Ajouter", 'data-list="formalites"'))}
+      ${form1.map(taskRow).join("") || '<p class="muted">Rien pour l\'instant.</p>'}</section>
+    <section class="card">${sectionHead("Valise", `<div class="seg">${TRAVELERS.map((t) => `<button type="button" class="${t.id === vt ? "on" : ""}" data-act="valiseTab" data-id="${t.id}">${esc(t.name)}</button>`).join("")}</div>`)}
+      <div class="bar"><div style="width:${val.length ? (valDone / val.length) * 100 : 0}%"></div></div>
+      <p class="muted small">${valDone} objet${valDone > 1 ? "s" : ""} sur ${val.length}</p>
+      ${val.sort((a, b) => a.done - b.done).map(taskRow).join("")}
+      ${addBtn("taskAdd", "Ajouter un objet", `data-list="valise-${vt}"`)}</section>
+    <section class="card">${sectionHead("Boîte à idées", addBtn("ideaAdd"))}
+      ${ideas.length ? ideas.map((x) => `<div class="idea"><span class="tr-ic">${I.bulb}</span><div class="grow"><strong>${esc(x.title)}</strong>${x.note ? `<small>${esc(x.note)}</small>` : ""}${extLink(mapsLink(x), "Google Maps")}</div>
+        <div class="col gap-s"><button type="button" class="btn btn-soft btn-sm" data-act="ideaPlan" data-id="${esc(x.id)}">Planifier</button>
+        <button type="button" class="icon-btn sm" data-act="ideaEdit" data-id="${esc(x.id)}" aria-label="Modifier">${I.edit}</button></div></div>`).join("")
+        : '<p class="muted">Notez ici les envies pas encore placées dans un jour (un temple, un resto, une activité…). Un clic sur « Planifier » les range dans le programme.</p>'}</section>
+    <section class="card">${sectionHead("Documents", uploadBtn("docs", { label: "+ Ajouter", cls: "btn btn-soft btn-sm", accept: "application/pdf,image/*" }))}
+      <p class="muted small">Confirmations de vols, d'hôtels, billets… Visibles uniquement par vous deux. Évitez d'y mettre des scans de passeport.</p>
+      ${docs.map((x) => `<div class="doc">${I.file}<div class="grow">${extLink(x.url, esc(x.name), "link strong")}<small>${avatar(x.by, 18)} ${esc(new Date(x.createdAt || 0).toLocaleDateString("fr-FR"))}${x.size ? " · " + Math.max(1, Math.round(x.size / 1024)) + " Ko" : ""}</small></div>
+        <button type="button" class="icon-btn sm" data-act="docDel" data-id="${esc(x.id)}" aria-label="Supprimer">${I.trash}</button></div>`).join("")}</section>
+  </div>`;
+}
+
+async function trForm(ctx, x = {}) {
+  const r = await form({
+    title: x.id ? "Modifier le trajet" : "Nouveau trajet",
+    fields: [
+      { name: "segment", label: "Type de trajet", type: "select", value: x.segment || "aller", options: SEGMENTS },
+      { name: "kind", label: "Moyen", type: "select", value: x.kind || "vol", options: KINDS },
+      { name: "from", label: "Départ", required: true, value: x.from, placeholder: "ex. MXP ou Nice" },
+      { name: "to", label: "Arrivée", required: true, value: x.to, placeholder: "ex. HAN" },
+      { name: "date", label: "Date", type: "date", value: x.date || "" },
+      { name: "time", label: "Heure de départ (heure locale)", type: "time", value: x.time || "" },
+      { name: "arrTime", label: "Heure d'arrivée (heure locale)", type: "time", value: x.arrTime || "" },
+      { name: "ref", label: "N° de vol ou de réservation", value: x.ref },
+      { name: "notes", label: "Notes", type: "textarea", value: x.notes, placeholder: "Terminal, bagages, escale…" },
+      { name: "booked", label: "Réservé", type: "checkbox", value: x.booked },
+    ],
+    deleteLabel: x.id ? "Supprimer" : "",
+  });
+  if (!r) return;
+  if (r.__delete) { if (await confirmBox("Supprimer ce trajet ?")) ctx.store.remove("transports", x.id); return; }
+  if (x.id) ctx.store.update("transports", x.id, r); else ctx.store.add("transports", r);
+}
+
+async function taskForm(ctx, x = {}, list) {
+  const r = await form({
+    title: x.id ? "Modifier" : "Ajouter",
+    fields: [
+      { name: "label", label: "Intitulé", required: true, value: x.label },
+      ...((x.list || list) === "formalites" ? [{ name: "due", label: "À faire avant le", type: "date", value: x.due || "" }] : []),
+    ],
+    deleteLabel: x.id ? "Supprimer" : "",
+  });
+  if (!r) return;
+  if (r.__delete) { ctx.store.remove("tasks", x.id); return; }
+  if (x.id) ctx.store.update("tasks", x.id, r);
+  else ctx.store.add("tasks", { list, done: false, due: "", ...r });
+}
+
+async function ideaForm(ctx, x = {}) {
+  const r = await form({
+    title: x.id ? "Modifier l'idée" : "Nouvelle idée",
+    fields: [
+      { name: "title", label: "Idée", required: true, value: x.title, placeholder: "ex. Cours de cuisine" },
+      { name: "place", label: "Lieu", type: "place", searchFrom: "title", value: { mapsUrl: x.mapsUrl, lat: x.lat, lng: x.lng } },
+      { name: "note", label: "Note", type: "textarea", value: x.note },
+    ],
+    deleteLabel: x.id ? "Supprimer" : "",
+  });
+  if (!r) return;
+  if (r.__delete) { ctx.store.remove("ideas", x.id); return; }
+  const data = { title: r.title, note: r.note, mapsUrl: r.place.mapsUrl, lat: r.place.lat, lng: r.place.lng };
+  if (x.id) ctx.store.update("ideas", x.id, data); else ctx.store.add("ideas", data);
+}
+
+export const planActions = {
+  trAdd: (ctx) => trForm(ctx),
+  trEdit: (ctx, el) => trForm(ctx, ctx.d.transports.find((t) => t.id === el.dataset.id)),
+  taskAdd: (ctx, el) => taskForm(ctx, {}, el.dataset.list),
+  taskEdit: (ctx, el) => taskForm(ctx, ctx.d.tasks.find((t) => t.id === el.dataset.id)),
+  taskToggle: (ctx, el) => ctx.store.update("tasks", el.dataset.id, { done: el.checked }),
+  valiseTab: (ctx, el) => { ctx.ui.valiseTab = el.dataset.id; ctx.render(); },
+  ideaAdd: (ctx) => ideaForm(ctx),
+  ideaEdit: (ctx, el) => ideaForm(ctx, ctx.d.ideas.find((t) => t.id === el.dataset.id)),
+  ideaPlan: async (ctx, el) => {
+    const x = ctx.d.ideas.find((t) => t.id === el.dataset.id);
+    const days = daysOfTrip(ctx.s);
+    const r = await itemForm(ctx, {}, { title: x.title, mapsUrl: x.mapsUrl, lat: x.lat, lng: x.lng, date: days[0] || "", slot: "matin" });
+    if (r) { ctx.store.remove("ideas", x.id); toast("Idée ajoutée au programme."); }
+  },
+  docDel: async (ctx, el) => {
+    const x = ctx.d.docs.find((t) => t.id === el.dataset.id);
+    if (!(await confirmBox(`Supprimer « ${x.name} » ?`))) return;
+    ctx.store.deleteFile(x.path); ctx.store.remove("docs", x.id);
+  },
+};
+
+// =====================================================================
+//  RÉGLAGES
+// =====================================================================
+export function renderReglages(ctx) {
+  const { s, store, me } = ctx;
+  const share = s.share || {};
+  const link = share.token ? `${location.origin}${location.pathname}#/famille/${share.token}` : "";
+  return `<div class="page">
+    <div class="page-head"><h1>Réglages</h1><a class="btn btn-ghost btn-sm" href="#/carte">${I.back} Retour</a></div>
+    ${store.mode === "demo" ? `<div class="card warn"><strong>Mode démo</strong><p class="small">Firebase n'est pas encore branché : les données d'exemple ne sont enregistrées que dans ce navigateur. Suivez le guide (README) pour passer en mode réel.</p>
+      <div class="row wrap gap-s"><button type="button" class="btn btn-soft btn-sm" data-act="demoSwitch">Jouer le rôle de l'autre voyageur</button><button type="button" class="btn btn-ghost btn-sm danger" data-act="logout">Réinitialiser la démo</button></div></div>` : ""}
+    <section class="card">${sectionHead("Le voyage", `<button type="button" class="btn btn-soft btn-sm" data-act="settingsEdit">${I.edit} Modifier</button>`)}
+      <dl class="kv"><dt>Nom</dt><dd>${esc(s.title || "Vietnam 2027")}</dd>
+      <dt>Départ</dt><dd>${s.startDate ? esc(fmtFull(s.startDate)) : "à fixer"}</dd>
+      <dt>Retour</dt><dd>${s.endDate ? esc(fmtFull(s.endDate)) : "à fixer"}</dd>
+      <dt>Budget prévu</dt><dd>${s.budgetTotal ? eur(s.budgetTotal) : "—"}</dd>
+      <dt>Taux de change</dt><dd>${s.vndPerEur ? `1 € = ${Math.round(s.vndPerEur).toLocaleString("fr-FR")} ₫` : "—"}</dd></dl></section>
+    <section class="card">${sectionHead("Lien famille")}
+      <p class="small muted">Un lien en lecture seule (carte, étapes, programme, photos) à envoyer à vos proches. Le budget, les documents et les checklists ne sont jamais partagés. Le lien montre l'état au moment où vous le mettez à jour.</p>
+      ${share.enabled
+        ? `<div class="share-box"><input type="text" readonly value="${esc(link)}" aria-label="Lien famille"><button type="button" class="btn btn-primary btn-sm" data-act="shareCopy">${I.link} Copier</button></div>
+           <p class="small muted">Dernière mise à jour : ${share.updatedAt ? esc(new Date(share.updatedAt).toLocaleString("fr-FR")) : "—"}</p>
+           <div class="row wrap gap-s"><button type="button" class="btn btn-soft btn-sm" data-act="sharePublish">Mettre à jour le lien</button><button type="button" class="btn btn-ghost btn-sm danger" data-act="shareStop">Désactiver</button></div>`
+        : `<button type="button" class="btn btn-primary btn-sm" data-act="sharePublish">${I.people} Créer le lien famille</button>`}</section>
+    <section class="card">${sectionHead("Sauvegarde")}
+      <p class="small muted">Télécharge toutes les données du voyage dans un fichier (les photos restent en ligne, le fichier contient leurs liens).</p>
+      <button type="button" class="btn btn-soft btn-sm" data-act="exportJson">${I.dl} Exporter (JSON)</button></section>
+    <section class="card">${sectionHead("Compte")}
+      <p>${me ? `${avatar(me.id, 26)} Connecté en tant que <strong>${esc(me.name)}</strong>${me.email ? ` (${esc(me.email)})` : ""}` : ""}</p>
+      ${store.mode === "firebase" ? `<button type="button" class="btn btn-ghost btn-sm danger" data-act="logout">Se déconnecter</button>` : ""}</section>
+    <p class="credits small muted">Fonds de carte © OpenStreetMap, © CARTO · Recherche de lieux : Nominatim (OpenStreetMap) · Taux : <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a> · Image du trajet : Natural Earth.</p>
+  </div>`;
+}
+
+export function publicSnapshot(ctx) {
+  const { d, s } = ctx;
+  const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== null).map((k) => [k, o[k]]));
+  return {
+    title: s.title || "Vietnam 2027", startDate: s.startDate || "", endDate: s.endDate || "", travelers: TRAVELERS.map((t) => pick(t, ["id", "name", "color"])),
+    stops: sortStops(d.stops).map((x) => pick(x, ["id", "name", "arrive", "depart", "lat", "lng"])),
+    items: d.items.map((x) => pick(x, ["date", "slot", "time", "title", "lat", "lng", "mapsUrl"])),
+    photos: d.photos.filter((p) => /^https:/.test(p.url || "")).map((p) => pick(p, ["id", "url", "thumbUrl", "date", "stopId", "lat", "lng", "by", "takenAt"])),
+    checkins: d.checkins.map((x) => pick(x, ["lat", "lng", "at"])),
+    updatedAt: Date.now(),
+  };
+}
+
+export const settingsActions = {
+  settingsEdit: async (ctx) => {
+    const s = ctx.s;
+    const r = await form({
+      title: "Le voyage",
+      fields: [
+        { name: "title", label: "Nom du voyage", value: s.title || "Vietnam 2027" },
+        { name: "startDate", label: "Départ", type: "date", value: s.startDate || "" },
+        { name: "endDate", label: "Retour", type: "date", value: s.endDate || "" },
+        { name: "budgetTotal", label: "Budget prévu (€)", type: "number", value: s.budgetTotal ?? "" },
+        { name: "vndPerEur", label: "Taux : 1 € = … ₫", type: "number", value: s.vndPerEur || "", help: "Se met à jour automatiquement depuis l'onglet Budget." },
+      ],
+    });
+    if (!r) return;
+    if (r.startDate && r.endDate && r.endDate < r.startDate) return toast("Le retour doit être après le départ.");
+    ctx.store.saveSettings({ ...r, budgetTotal: r.budgetTotal || 0, vndPerEur: r.vndPerEur || 0 });
+  },
+  sharePublish: async (ctx) => {
+    const token = ctx.s.share?.token || uid() + uid();
+    try {
+      await ctx.store.publishPublic(token, publicSnapshot(ctx));
+      await ctx.store.saveSettings({ share: { token, enabled: true, updatedAt: Date.now() } });
+      toast("Lien famille à jour.");
+    } catch (e) { toast("Impossible de publier : " + (e.message || e)); }
+  },
+  shareStop: async (ctx) => {
+    if (!(await confirmBox("Désactiver le lien ? Les personnes qui l'ont ne verront plus rien.", "Désactiver"))) return;
+    await ctx.store.unpublish(ctx.s.share.token);
+    ctx.store.saveSettings({ share: { token: "", enabled: false, updatedAt: 0 } });
+  },
+  shareCopy: async (ctx) => {
+    const link = `${location.origin}${location.pathname}#/famille/${ctx.s.share.token}`;
+    try { await navigator.clipboard.writeText(link); toast("Lien copié."); }
+    catch { document.querySelector(".share-box input")?.select(); toast("Sélectionnez le lien et copiez-le."); }
+  },
+  exportJson: (ctx) => {
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...ctx.d }, null, 2)], { type: "application/json" });
+    download(blob, `di-thoi-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`);
+  },
+  logout: async (ctx) => {
+    if (ctx.store.mode === "demo" && !(await confirmBox("Effacer les données de démo de ce navigateur ?", "Réinitialiser"))) return;
+    ctx.store.signOut();
+  },
+  demoSwitch: (ctx) => { ctx.store.switchUser(); toast(`Vous êtes maintenant ${ctx.store.me.name}.`); },
+};

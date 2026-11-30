@@ -1,0 +1,30 @@
+rules_version = '2';
+
+// Règles Firestore de Đi Thôi !
+// Remplacez les deux adresses par vos adresses Gmail (en minuscules).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isMember() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ['theo@gmail.com', 'alessia@gmail.com'];
+    }
+
+    // Le voyage et toutes ses listes : uniquement vous deux
+    match /trips/{tripId} {
+      allow read, write: if isMember();
+      match /{collection}/{docId} {
+        allow read, write: if isMember();
+      }
+    }
+
+    // Lien famille : lisible par quiconque connaît le lien (impossible de lister),
+    // modifiable uniquement par vous deux
+    match /publicTrips/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if isMember();
+    }
+  }
+}

@@ -1,0 +1,184 @@
+// Đi Thôi ! — point d'entrée : démarrage, navigation, actions
+import { createStore, defaultTasks } from "./store.js";
+import { todayISO, fmtClock, uid } from "./utils.js";
+import { toast } from "./ui.js";
+import { renderCarte, renderProgramme, afterProgramme, tripActions } from "./views-trip.js";
+import { renderAvant, renderReglages, planActions, settingsActions } from "./views-plan.js";
+import { renderBudget, renderApres, renderFamille, moneyActions } from "./views-money.js";
+import { importPhotos } from "./photos.js";
+
+const $ = (id) => document.getElementById(id);
+const store = createStore();
+const ctx = {
+  store,
+  ui: { showPhotos: false, sheetOpen: false, stopId: null },
+  get d() { return store.data; },
+  get s() { return store.data.settings || {}; },
+  get me() { return store.me; },
+  get today() { return todayISO(); },
+  render,
+  go: (h) => { location.hash = h; },
+};
+const ACTIONS = { ...tripActions, ...planActions, ...settingsActions, ...moneyActions };
+const TABS = ["avant", "carte", "programme", "budget", "apres", "reglages"];
+
+const route = () => {
+  const [tab = "carte", arg = ""] = location.hash.replace(/^#\/?/, "").split("/");
+  return { tab: tab || "carte", arg };
+};
+
+// ---------------------------------------------------------------------
+function render() {
+  const { tab, arg } = route();
+  if (tab === "famille" || !store.me) return;
+  const t = TABS.includes(tab) ? tab : "carte";
+  document.body.dataset.tab = t;
+  document.querySelectorAll("#nav a").forEach((a) => {
+    const on = a.dataset.tab === t;
+    a.classList.toggle("active", on);
+    on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  });
+  const isMap = t === "carte";
+  $("mapView").hidden = !isMap;
+  $("view").hidden = isMap;
+  if (isMap) return renderCarte(ctx);
+
+  const view = $("view");
+  const key = t + "/" + arg;
+  const same = view.dataset.key === key;
+  const y = window.scrollY;
+  view.innerHTML =
+    t === "avant" ? renderAvant(ctx)
+    : t === "programme" ? renderProgramme(ctx, arg)
+    : t === "budget" ? renderBudget(ctx)
+    : t === "apres" ? renderApres(ctx)
+    : renderReglages(ctx);
+  view.dataset.key = key;
+  window.scrollTo(0, same ? y : 0);
+  if (t === "programme") afterProgramme();
+}
+
+// Premier lancement en mode réel : crée les checklists par défaut
+let seeding = false;
+function maybeSeed() {
+  if (store.mode !== "firebase" || !store.ready || seeding || store.data.settings.seeded) return;
+  seeding = true;
+  store.saveSettings({ seeded: true, title: store.data.settings.title || "Vietnam 2027" });
+  if (!store.data.tasks.length) defaultTasks().forEach((t) => store.add("tasks", t));
+}
+
+// ---------------------------------------------------------------------
+function showLogin(reason, email) {
+  $("main").hidden = true;
+  $("nav").hidden = true;
+  $("login").hidden = false;
+  $("loginMsg").textContent =
+    reason === "refused" ? `Le compte ${email} n'est pas autorisé pour ce voyage.` : "";
+  $("loginOut").hidden = reason !== "refused";
+}
+
+async function showFamille() {
+  document.body.dataset.tab = "famille";
+  $("login").hidden = true;
+  $("main").hidden = false;
+  $("nav").hidden = true;
+  $("mapView").hidden = true;
+  $("view").hidden = false;
+  await renderFamille(ctx, route().arg, $("view"));
+}
+
+async function boot() {
+  try {
+    await store.boot((me, reason, email) => {
+      $("boot").hidden = true;
+      if (route().tab === "famille") return showFamille();
+      if (!me) return showLogin(reason, email);
+      $("login").hidden = true;
+      $("main").hidden = false;
+      $("nav").hidden = false;
+      if (store.mode === "demo") document.body.classList.add("is-demo");
+      render();
+    });
+  } catch (e) {
+    console.error(e);
+    $("boot").innerHTML = `<p><strong>Impossible de démarrer.</strong></p><p class="muted">Vérifiez votre connexion et la configuration Firebase (js/config.js).</p>`;
+  }
+}
+
+store.onChange(() => {
+  if (!store.me || route().tab === "famille") return;
+  maybeSeed();
+  render();
+});
+
+window.addEventListener("hashchange", (e) => {
+  if (route().tab === "famille") return showFamille();
+  if (/#\/famille\//.test(e.oldURL)) return location.reload(); // on quitte la vue famille
+  if (route().tab !== "carte") ctx.ui.sheetOpen = false;
+  render();
+});
+
+// ---------------------------------------------------------------------
+//  Événements délégués
+// ---------------------------------------------------------------------
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-act]");
+  if (!el || el.tagName === "SELECT" || !store.me) return;
+  const fn = ACTIONS[el.dataset.act];
+  if (!fn) return;
+  if (el.tagName !== "INPUT") e.preventDefault();
+  fn(ctx, el);
+});
+
+document.addEventListener("change", async (e) => {
+  const el = e.target;
+  if (el.matches("select[data-act]")) return ACTIONS[el.dataset.act]?.(ctx, el);
+  if (!el.matches("input[data-upload]") || !el.files?.length) return;
+  const files = [...el.files];
+  el.value = "";
+  try {
+    if (el.dataset.upload === "photos") {
+      const r = await importPhotos(files, {
+        store,
+        fallbackDate: el.dataset.date || todayISO(),
+        onProgress: (i, n) => toast(`Envoi des photos ${i}/${n}…`, 120000),
+      });
+      let msg = `${r.ok} photo${r.ok > 1 ? "s" : ""} ajoutée${r.ok > 1 ? "s" : ""}.`;
+      if (r.ok && r.noGps === r.ok) msg += " Sans position GPS : rangées par date.";
+      if (r.errors.length) msg += ` ${r.errors.length} en échec (${r.errors[0]}).`;
+      toast(msg, 6000);
+    } else {
+      for (const f of files) {
+        if (f.size > 20 * 1024 * 1024) { toast(`${f.name} dépasse 20 Mo.`); continue; }
+        toast(`Envoi de ${f.name}…`, 60000);
+        const safe = f.name.replace(/[^\w.\-]+/g, "_").slice(-80);
+        const up = await store.upload(`docs/${uid()}-${safe}`, f);
+        store.add("docs", { name: f.name, path: up.path, url: up.url, size: f.size, type: f.type });
+      }
+      toast("Document ajouté.");
+    }
+  } catch (err) {
+    console.error(err);
+    toast(/402|billing|plan/i.test(String(err?.message || err))
+      ? "Stockage Firebase indisponible : le projet doit être en formule Blaze (voir le guide)."
+      : "Envoi impossible : " + (err?.message || err), 8000);
+  }
+});
+
+$("sheetHandle").addEventListener("click", () => {
+  ctx.ui.sheetOpen = !ctx.ui.sheetOpen;
+  $("sheet").classList.toggle("open", ctx.ui.sheetOpen);
+});
+$("loginBtn").addEventListener("click", () =>
+  store.signIn().catch((e) => ($("loginMsg").textContent = "Connexion impossible : " + (e.code || e.message)))
+);
+$("loginOut").addEventListener("click", () => store.signOut());
+
+// Horloges France / Vietnam et changement de jour
+setInterval(() => document.querySelectorAll("[data-clock]").forEach((el) => (el.textContent = fmtClock(el.dataset.clock))), 20000);
+let lastDay = todayISO();
+setInterval(() => { if (todayISO() !== lastDay && !document.querySelector("dialog[open]")) { lastDay = todayISO(); render(); } }, 60000);
+
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js").catch(() => {});
+
+boot();
