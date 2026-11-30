@@ -6,6 +6,8 @@ import { renderCarte, renderProgramme, afterProgramme, tripActions } from "./vie
 import { renderAvant, renderReglages, planActions, settingsActions } from "./views-plan.js";
 import { renderBudget, renderApres, renderFamille, moneyActions } from "./views-money.js";
 import { importPhotos } from "./photos.js";
+import { renderBible, bibleActions, onConvInput } from "./bible.js";
+import { updateNav } from "./nav.js";
 
 const $ = (id) => document.getElementById(id);
 const store = createStore();
@@ -19,8 +21,9 @@ const ctx = {
   render,
   go: (h) => { location.hash = h; },
 };
-const ACTIONS = { ...tripActions, ...planActions, ...settingsActions, ...moneyActions };
-const TABS = ["avant", "carte", "programme", "budget", "apres", "reglages"];
+const ACTIONS = { ...tripActions, ...planActions, ...settingsActions, ...moneyActions, ...bibleActions };
+const NAV_TABS = ["programme", "carte", "bible"];
+const TABS = [...NAV_TABS, "avant", "budget", "apres", "reglages"];
 
 const route = () => {
   const [tab = "carte", arg = ""] = location.hash.replace(/^#\/?/, "").split("/");
@@ -33,11 +36,7 @@ function render() {
   if (tab === "famille" || !store.me) return;
   const t = TABS.includes(tab) ? tab : "carte";
   document.body.dataset.tab = t;
-  document.querySelectorAll("#nav a").forEach((a) => {
-    const on = a.dataset.tab === t;
-    a.classList.toggle("active", on);
-    on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-  });
+  updateNav(NAV_TABS.includes(t) ? t : null);
   const isMap = t === "carte";
   $("mapView").hidden = !isMap;
   $("view").hidden = isMap;
@@ -52,6 +51,7 @@ function render() {
     : t === "programme" ? renderProgramme(ctx, arg)
     : t === "budget" ? renderBudget(ctx)
     : t === "apres" ? renderApres(ctx)
+    : t === "bible" ? renderBible(ctx)
     : renderReglages(ctx);
   view.dataset.key = key;
   window.scrollTo(0, same ? y : 0);
@@ -98,6 +98,7 @@ async function boot() {
       $("nav").hidden = false;
       if (store.mode === "demo") document.body.classList.add("is-demo");
       render();
+      requestAnimationFrame(() => updateNav(NAV_TABS.includes(route().tab) ? route().tab : route().tab === "" ? "carte" : null, { animate: false }));
     });
   } catch (e) {
     console.error(e);
@@ -128,6 +129,10 @@ document.addEventListener("click", (e) => {
   if (!fn) return;
   if (el.tagName !== "INPUT") e.preventDefault();
   fn(ctx, el);
+});
+
+document.addEventListener("input", (e) => {
+  if (e.target.matches("[data-conv]")) onConvInput(ctx, e.target);
 });
 
 document.addEventListener("change", async (e) => {
@@ -179,6 +184,7 @@ setInterval(() => document.querySelectorAll("[data-clock]").forEach((el) => (el.
 let lastDay = todayISO();
 setInterval(() => { if (todayISO() !== lastDay && !document.querySelector("dialog[open]")) { lastDay = todayISO(); render(); } }, 60000);
 
+document.fonts?.ready.then(() => window.dispatchEvent(new Event("resize")));
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js").catch(() => {});
 
 boot();

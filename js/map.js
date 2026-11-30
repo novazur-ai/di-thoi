@@ -1,19 +1,103 @@
 // Carte interactive (Leaflet), replay animé et image du trajet
 import { sortStops, hasGeo, esc, stopStatus, fmtShort, loadScript } from "./utils.js";
+import { MAPTILER_KEY, SATELLITE_FROM_ZOOM } from "./config.js";
 
 const JADE = "#0B6E5F", ORANGE = "#EA580C";
 const TOPO_JS = "https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js";
 const ATLAS = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json";
 const VN_VIEW = [[8.2, 102.1], [23.4, 109.5]];
 
-export function createMap(el, { zoomPos = "topright" } = {}) {
+// ---------- Fonds de carte ----------
+const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+const STADIA = '&copy; <a href="https://stadiamaps.com/" target="_blank" rel="noopener">Stadia Maps</a>';
+const BASEMAPS = {
+  aquarelle: {
+    label: "Aquarelle",
+    url: "https://tiles.stadiamaps.com/tiles/stamen_watercolor/{z}/{x}/{y}.jpg",
+    // Les tuiles aquarelle manquent au-delà du zoom 16 : on agrandit celles du 16
+    opts: { maxNativeZoom: 16, attribution: `${STADIA} &copy; <a href="https://stamen.com/" target="_blank" rel="noopener">Stamen Design</a> ${OSM}` },
+  },
+  plan: {
+    label: "Plan",
+    url: "https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png",
+    opts: { maxNativeZoom: 20, attribution: `${STADIA} &copy; <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ${OSM}` },
+  },
+  satellite: {
+    label: "Satellite",
+    url: `https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}{r}.jpg?key=${MAPTILER_KEY}`,
+    opts: { maxNativeZoom: 20, attribution: `<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">&copy; MapTiler</a> ${OSM}` },
+  },
+};
+export const BASEMAP_MODES = [
+  { id: "auto", label: "Auto", hint: "Aquarelle de loin, satellite de près" },
+  { id: "aquarelle", label: "Aquarelle" },
+  { id: "plan", label: "Plan" },
+  { id: "satellite", label: "Satellite" },
+];
+const LS_BASEMAP = "dithoi-basemap";
+export const getBasemapMode = () => { try { return localStorage.getItem(LS_BASEMAP) || "auto"; } catch { return "auto"; } };
+
+function applyBasemap(map) {
+  const mode = map._bmMode;
+  const want = mode === "auto" ? (map.getZoom() >= SATELLITE_FROM_ZOOM ? "satellite" : "aquarelle") : mode;
+  if (map._bmCurrent === want) return;
+  const def = BASEMAPS[want];
+  const layer = (map._bmLayers[want] ||= L.tileLayer(def.url, { maxZoom: 19, ...def.opts }));
+  layer.addTo(map);
+  if (map._bmCurrent && map._bmLayers[map._bmCurrent]) {
+    const old = map._bmLayers[map._bmCurrent];
+    // petit fondu : on retire l'ancien fond une fois le nouveau chargé
+    const drop = () => map.removeLayer(old);
+    layer.once("load", drop);
+    setTimeout(drop, 1500);
+  }
+  map._bmCurrent = want;
+  map.getContainer().dataset.basemap = want;
+  map._bmCtl?.update();
+}
+
+export function setBasemapMode(map, mode) {
+  map._bmMode = mode;
+  try { localStorage.setItem(LS_BASEMAP, mode); } catch {}
+  applyBasemap(map);
+  map._bmCtl?.update();
+}
+
+// Petit bouton « couches » sur la carte
+const BasemapControl = L.Control.extend({
+  options: { position: "topright" },
+  onAdd(map) {
+    const box = L.DomUtil.create("div", "bm-ctl");
+    L.DomEvent.disableClickPropagation(box);
+    L.DomEvent.disableScrollPropagation(box);
+    box.innerHTML = `<button type="button" class="bm-btn" aria-label="Changer le fond de carte" aria-expanded="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+      <span class="bm-cur"></span></button>
+      <div class="bm-menu" hidden>${BASEMAP_MODES.map((m) => `<button type="button" data-bm="${m.id}"><strong>${m.label}</strong>${m.hint ? `<small>${m.hint}</small>` : ""}</button>`).join("")}</div>`;
+    const btn = box.querySelector(".bm-btn"), menu = box.querySelector(".bm-menu");
+    btn.onclick = () => { menu.hidden = !menu.hidden; btn.setAttribute("aria-expanded", String(!menu.hidden)); };
+    menu.querySelectorAll("[data-bm]").forEach((b) => (b.onclick = () => { setBasemapMode(map, b.dataset.bm); menu.hidden = true; btn.setAttribute("aria-expanded", "false"); }));
+    map.on("click", () => { menu.hidden = true; });
+    this._box = box;
+    return box;
+  },
+  update() {
+    if (!this._box || !this._map) return;
+    const m = this._map;
+    this._box.querySelector(".bm-cur").textContent = m._bmMode === "auto" ? `Auto · ${BASEMAPS[m._bmCurrent]?.label || ""}` : BASEMAPS[m._bmMode].label;
+    this._box.querySelectorAll("[data-bm]").forEach((b) => b.classList.toggle("on", b.dataset.bm === m._bmMode));
+  },
+});
+
+export function createMap(el, { zoomPos = "topright", control = true } = {}) {
   const map = L.map(el, { zoomControl: false, attributionControl: true, tap: true }).fitBounds(VN_VIEW);
+  map.attributionControl.setPrefix(false);
   L.control.zoom({ position: zoomPos }).addTo(map);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-    maxZoom: 19,
-    subdomains: "abcd",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-  }).addTo(map);
+  map._bmLayers = {};
+  map._bmMode = getBasemapMode();
+  if (control) map._bmCtl = new BasemapControl().addTo(map);
+  applyBasemap(map);
+  map.on("zoomend", () => applyBasemap(map));
   return map;
 }
 

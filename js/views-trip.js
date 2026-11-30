@@ -148,7 +148,7 @@ export function renderProgramme(ctx, arg) {
   const { d, s, today, ui } = ctx;
   const days = daysOfTrip(s);
   if (!days.length)
-    return `<div class="page"><h1>Programme</h1>${empty(I.cal, "Les dates du voyage ne sont pas encore fixées", "Renseignez le départ et le retour : un jour sera créé pour chaque date du voyage.", `<a class="btn btn-primary" href="#/reglages">Fixer les dates</a>`)}</div>`;
+    return `<div class="page"><div class="page-head"><h1>Programme</h1><a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a></div>${empty(I.cal, "Les dates du voyage ne sont pas encore fixées", "Renseignez le départ et le retour : un jour sera créé pour chaque date du voyage.", `<a class="btn btn-primary" href="#/reglages">Fixer les dates</a>`)}</div>`;
   let day = isISO(arg) ? arg : ui.day && days.includes(ui.day) ? ui.day : days.includes(today) ? today : days[0];
   ui.day = day;
   const idx = days.indexOf(day);
@@ -168,10 +168,10 @@ export function renderProgramme(ctx, arg) {
       <button type="button" class="icon-btn sm" data-act="itemEdit" data-id="${esc(it.id)}" aria-label="Modifier">${I.edit}</button></div>`;
 
   return `<div class="page has-fab">
-    <div class="prog-head">
+    <div class="page-head"><div class="prog-head">
       <span class="kicker">${idx >= 0 ? `Jour ${idx + 1} · ` : ""}${esc(fmtDayLong(day))}</span>
       <h1>${esc(st ? st.name : "Journée")}</h1>
-    </div>
+    </div><a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a></div>
     <div class="pills" id="pills">${days.map((k, i) => `<a href="#/programme/${k}" class="pill ${k === day ? "active" : ""} ${k === today ? "is-today" : ""}" ${k === day ? 'aria-current="date"' : ""}>J${i + 1}<small>${esc(fmtShort(k))}</small></a>`).join("")}</div>
     ${trs.map((t) => `<div class="tr-mini">${KIND_ICON[t.kind] || I.pin}<span class="grow"><strong>${esc(t.from)} → ${esc(t.to)}</strong>${t.time ? ` · ${esc(t.time)}` : ""}${t.ref ? ` · ${esc(t.ref)}` : ""}</span><span class="status ${t.booked ? "st-done" : "st-warn"}">${t.booked ? "Réservé" : "À réserver"}</span></div>`).join("")}
     <div class="timeline">

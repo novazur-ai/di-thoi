@@ -25,6 +25,14 @@ export const TRAVELERS = [
   { id: "alessia", name: "Alessia", emailSha256: "078d8be2377e765bed7dcab2d22c93ccd09928c4d50db55bfc6cb42d1cc55101", color: "#EA580C" },
 ];
 
+// 3) Fonds de carte
+//    - Stadia Maps (aquarelle Stamen + plan) : authentification par domaine,
+//      aucune clé ici (domaine novazur-ai.github.io déclaré sur stadiamaps.com).
+//    - MapTiler (satellite) : clé publique, formule gratuite non commerciale.
+export const MAPTILER_KEY = "DoXu5MCFFfR7DxVQcdUJ";
+// Niveau de zoom à partir duquel le mode « Auto » passe en satellite
+export const SATELLITE_FROM_ZOOM = 10;
+
 // Identifiant du voyage dans la base (inutile de le changer)
 export const TRIP_ID = "vietnam-2027";
 

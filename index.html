@@ -33,6 +33,7 @@
   <main id="main" hidden>
     <section id="mapView" class="map-view" hidden>
       <div id="map" class="map" aria-label="Carte du voyage"></div>
+      <a class="mt-logo" href="https://www.maptiler.com/" target="_blank" rel="noopener"><img src="https://api.maptiler.com/resources/logo.svg" alt="MapTiler" onerror="this.parentNode.textContent='MapTiler'"></a>
       <header id="mapTop" class="map-top"></header>
       <div id="mapOverlay" class="map-overlay"></div>
       <div id="sheet" class="sheet">
@@ -44,11 +45,18 @@
   </main>
 
   <nav id="nav" class="tabbar" hidden aria-label="Navigation principale">
-    <a href="#/avant" data-tab="avant"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>Avant</a>
-    <a href="#/carte" data-tab="carte"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3L3 6v15l6-3 6 3 6-3V3l-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Carte</a>
-    <a href="#/programme" data-tab="programme"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Programme</a>
-    <a href="#/budget" data-tab="budget"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16" cy="14" r="1.5"/></svg>Budget</a>
-    <a href="#/apres" data-tab="apres"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 17l-5-5-9 7"/></svg>Après</a>
+    <div class="tabs">
+      <span class="nav-ind" aria-hidden="true"></span>
+      <a href="#/programme" data-tab="programme" class="pt">
+        <span class="pt-ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><circle class="pt-cal" cx="7.5" cy="14.5" r="1.7" fill="currentColor" stroke="none"/></svg></span>
+        <span class="pt-l">Programme</span></a>
+      <a href="#/carte" data-tab="carte" class="pt">
+        <span class="pt-ic"><svg width="30" height="24" viewBox="0 0 30 24" fill="none" aria-hidden="true"><path class="pt-route" d="M3 19 C9 4, 17 22, 27 6" stroke="currentColor" stroke-width="2.2" stroke-dasharray="3 3.2" stroke-linecap="round"/><circle cx="3" cy="19" r="2" fill="currentColor"/><path d="M27 2.5c-2 0-3.3 1.4-3.3 3.2 0 2.3 3.3 5.3 3.3 5.3s3.3-3 3.3-5.3c0-1.8-1.3-3.2-3.3-3.2z" fill="currentColor" transform="translate(-1 -1) scale(.95)"/><circle class="pt-dot" r="2.4" fill="#FDBA74"/></svg></span>
+        <span class="pt-l">Carte</span></a>
+      <a href="#/bible" data-tab="bible" class="pt">
+        <span class="pt-ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5h6a3.5 3.5 0 0 1 3.5 3.5V21a2.5 2.5 0 0 0-2.5-2.5h-7z"/><path d="M21.5 5h-6A3.5 3.5 0 0 0 12 8.5V21a2.5 2.5 0 0 1 2.5-2.5h7z"/><path class="pt-spark" d="M18 .8v3.4M16.3 2.5h3.4" stroke="#FDBA74"/></svg></span>
+        <span class="pt-l">Bible</span></a>
+    </div>
   </nav>
 
   <div id="print" aria-hidden="true"></div>

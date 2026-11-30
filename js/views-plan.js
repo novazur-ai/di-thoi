@@ -4,6 +4,7 @@ import { esc, sortStops, daysOfTrip, diffDays, fmtShort, fmtFull, fmtDayLong, fm
 import { I, KIND_ICON, form, toast, confirmBox } from "./ui.js";
 import { trav, stopDates, extLink, uploadBtn, empty, sectionHead, addBtn, avatar } from "./parts.js";
 import { itemForm } from "./views-trip.js";
+import { NAV_ANIMS, getNavAnim, setNavAnim, demoNav } from "./nav.js";
 
 const SEGMENTS = [
   { value: "approche", label: "Trajet vers l'aéroport" },
@@ -71,6 +72,7 @@ export function renderAvant(ctx) {
   const docs = [...d.docs].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
   return `<div class="page">
+    <a class="back" href="#/reglages">${I.back} Menu</a>
     <div class="page-head"><div><h1>Avant de partir</h1><p class="muted">${done} tâche${done > 1 ? "s" : ""} sur ${tasks.length} faites</p></div>
       <div class="ring" style="--p:${pct}"><span>${pct}%</span></div></div>
 
@@ -180,8 +182,20 @@ export function renderReglages(ctx) {
   const { s, store, me } = ctx;
   const share = s.share || {};
   const link = share.token ? `${location.origin}${location.pathname}#/famille/${share.token}` : "";
+  const tasks = ctx.d.tasks, tDone = tasks.filter((t) => t.done).length;
+  const spent = ctx.d.expenses.filter((e) => e.category !== "remboursement").reduce((a, e) => a + (e.eur || 0), 0);
+  const anim = getNavAnim();
   return `<div class="page">
-    <div class="page-head"><h1>Réglages</h1><a class="btn btn-ghost btn-sm" href="#/carte">${I.back} Retour</a></div>
+    <div class="page-head"><h1>Menu</h1><a class="btn btn-ghost btn-sm" href="#/carte">${I.back} Carte</a></div>
+    <div class="menu-tiles">
+      <a class="menu-t" href="#/avant"><span class="tr-ic">${I.check}</span><strong>Avant de partir</strong><small>${tDone}/${tasks.length} tâches</small></a>
+      <a class="menu-t" href="#/budget"><span class="tr-ic">${I.wallet}</span><strong>Budget</strong><small>${eur(spent)}${s.budgetTotal ? " / " + eur(s.budgetTotal) : ""}</small></a>
+      <a class="menu-t" href="#/apres"><span class="tr-ic">${I.image}</span><strong>Après le voyage</strong><small>${ctx.d.photos.length} photos</small></a>
+    </div>
+    <section class="card">${sectionHead("Animation de la barre")}
+      <p class="small muted">Choisissez comment la pilule passe d'un onglet à l'autre (réglage propre à ce téléphone).</p>
+      <div class="col gap-s">${NAV_ANIMS.map((a) => `<button type="button" class="anim-opt ${a.id === anim ? "on" : ""}" data-act="navAnim" data-id="${a.id}"><strong>${esc(a.label)}</strong><small>${esc(a.hint)}</small></button>`).join("")}</div>
+    </section>
     ${store.mode === "demo" ? `<div class="card warn"><strong>Mode démo</strong><p class="small">Firebase n'est pas encore branché : les données d'exemple ne sont enregistrées que dans ce navigateur. Suivez le guide (README) pour passer en mode réel.</p>
       <div class="row wrap gap-s"><button type="button" class="btn btn-soft btn-sm" data-act="demoSwitch">Jouer le rôle de l'autre voyageur</button><button type="button" class="btn btn-ghost btn-sm danger" data-act="logout">Réinitialiser la démo</button></div></div>` : ""}
     <section class="card">${sectionHead("Le voyage", `<button type="button" class="btn btn-soft btn-sm" data-act="settingsEdit">${I.edit} Modifier</button>`)}
@@ -203,7 +217,7 @@ export function renderReglages(ctx) {
     <section class="card">${sectionHead("Compte")}
       <p>${me ? `${avatar(me.id, 26)} Connecté en tant que <strong>${esc(me.name)}</strong>${me.email ? ` (${esc(me.email)})` : ""}` : ""}</p>
       ${store.mode === "firebase" ? `<button type="button" class="btn btn-ghost btn-sm danger" data-act="logout">Se déconnecter</button>` : ""}</section>
-    <p class="credits small muted">Fonds de carte © OpenStreetMap, © CARTO · Recherche de lieux : Nominatim (OpenStreetMap) · Taux : <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a> · Image du trajet : Natural Earth.</p>
+    <p class="credits small muted">Fonds de carte © Stadia Maps, © Stamen Design, © MapTiler, © OpenStreetMap · Recherche de lieux : Nominatim (OpenStreetMap) · Taux : <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a> · Image du trajet : Natural Earth.</p>
   </div>`;
 }
 
@@ -262,6 +276,11 @@ export const settingsActions = {
   logout: async (ctx) => {
     if (ctx.store.mode === "demo" && !(await confirmBox("Effacer les données de démo de ce navigateur ?", "Réinitialiser"))) return;
     ctx.store.signOut();
+  },
+  navAnim: (ctx, el) => {
+    setNavAnim(el.dataset.id);
+    document.querySelectorAll(".anim-opt").forEach((b) => b.classList.toggle("on", b.dataset.id === el.dataset.id));
+    demoNav(el.dataset.id);
   },
   demoSwitch: (ctx) => { ctx.store.switchUser(); toast(`Vous êtes maintenant ${ctx.store.me.name}.`); },
 };

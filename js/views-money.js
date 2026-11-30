@@ -50,6 +50,7 @@ export function renderBudget(ctx) {
   [...d.expenses].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0)).forEach((e) => (groups[e.date || ""] ||= []).push(e));
 
   return `<div class="page">
+    <a class="back" href="#/reglages">${I.back} Menu</a>
     <div class="page-head"><h1>Budget</h1><button type="button" class="btn btn-primary btn-sm" data-act="expAdd">${I.plus} Dépense</button></div>
     <section class="card">
       <div class="sum"><span class="big">${eur(total)}</span><span class="muted">${plan ? `sur ${eur(plan)} prévus` : `<button type="button" class="link" data-act="settingsEdit">Fixer un budget</button>`}</span></div>
@@ -135,6 +136,7 @@ export function renderApres(ctx) {
   const stops = sortStops(d.stops);
   const tile = (v, l, cls = "") => `<div class="stat ${cls}"><span>${v}</span><small>${l}</small></div>`;
   return `<div class="page">
+    <a class="back" href="#/reglages">${I.back} Menu</a>
     <div class="page-head"><div><span class="kicker">${esc(s.title || "Vietnam 2027")}${s.startDate ? " · " + esc(fmtShort(s.startDate)) + " → " + esc(fmtShort(s.endDate)) : ""}</span><h1>Notre voyage en chiffres</h1></div></div>
     <div class="stats">
       ${tile(st.km.toLocaleString("fr-FR"), "km entre les étapes", "dark")}
@@ -205,6 +207,7 @@ async function buildCarnet(ctx) {
   setTimeout(() => window.print(), 100);
 }
 
+export { updateRate };
 export const moneyActions = {
   expAdd: (ctx) => expForm(ctx),
   expEdit: (ctx, el) => expForm(ctx, ctx.d.expenses.find((e) => e.id === el.dataset.id)),
@@ -255,6 +258,7 @@ export async function renderFamille(ctx, token, view) {
     }).join("")}
   </div>`;
   const map = createMap(document.getElementById("famMap"));
+  document.getElementById("famMap").insertAdjacentHTML("beforeend", `<a class="mt-logo" href="https://www.maptiler.com/" target="_blank" rel="noopener"><img src="https://api.maptiler.com/resources/logo.svg" alt="MapTiler" onerror="this.parentNode.textContent='MapTiler'"></a>`);
   drawTrip(map, fake, { photos: true, onPhoto: (p) => famPhoto(p) });
   fitTrip(map, fake);
   view.onclick = (e) => {

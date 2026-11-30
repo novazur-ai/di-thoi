@@ -2,7 +2,7 @@
 import { FIREBASE_CONFIG, TRAVELERS, TRIP_ID, FIREBASE_VERSION } from "./config.js";
 import { uid } from "./utils.js";
 
-export const COLLECTIONS = ["stops", "items", "tasks", "transports", "expenses", "photos", "checkins", "ideas", "docs"];
+export const COLLECTIONS = ["stops", "items", "tasks", "transports", "expenses", "photos", "checkins", "ideas", "docs", "links"];
 export const isDemo = () => !FIREBASE_CONFIG.apiKey || new URLSearchParams(location.search).has("demo");
 
 const emptyData = () => Object.fromEntries([["settings", {}], ...COLLECTIONS.map((c) => [c, []])]);
@@ -292,6 +292,9 @@ function demoSeed() {
   ].map((x) => ({ id: id(), by: "theo", ...x }));
   d.tasks = defaultTasks().map((t, i) => ({ id: id(), ...t, done: i === 0 || i === 2 }));
   d.ideas = [{ id: id(), title: "Cours de cuisine à Hội An", note: "", by: "alessia" }];
+  d.links = [
+    { id: id(), title: "Exemple : réservation hôtel Hội An", url: "", note: "N° de réservation, code wifi…", category: "hebergement", by: "theo" },
+  ];
   d.expenses = [
     { label: "Vol interne → Đà Nẵng", amount: 96, currency: "EUR", eur: 96, payer: "alessia", split: "moitie", category: "transports", date: "2027-03-15" },
     { label: "Dîner marché de nuit", amount: 18, currency: "EUR", eur: 18, payer: "theo", split: "moitie", category: "repas", date: "2027-03-16" },
