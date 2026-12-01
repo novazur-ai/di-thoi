@@ -4,7 +4,6 @@ import { esc, sortStops, daysOfTrip, diffDays, fmtShort, fmtFull, fmtDayLong, fm
 import { I, KIND_ICON, form, toast, confirmBox } from "./ui.js";
 import { trav, stopDates, extLink, uploadBtn, empty, sectionHead, addBtn, avatar } from "./parts.js";
 import { itemForm } from "./views-trip.js";
-import { NAV_ANIMS, getNavAnim, setNavAnim, demoNav } from "./nav.js";
 
 const SEGMENTS = [
   { value: "approche", label: "Trajet vers l'aéroport" },
@@ -184,7 +183,6 @@ export function renderReglages(ctx) {
   const link = share.token ? `${location.origin}${location.pathname}#/famille/${share.token}` : "";
   const tasks = ctx.d.tasks, tDone = tasks.filter((t) => t.done).length;
   const spent = ctx.d.expenses.filter((e) => e.category !== "remboursement").reduce((a, e) => a + (e.eur || 0), 0);
-  const anim = getNavAnim();
   return `<div class="page">
     <div class="page-head"><h1>Menu</h1><a class="btn btn-ghost btn-sm" href="#/carte">${I.back} Carte</a></div>
     <div class="menu-tiles">
@@ -192,10 +190,6 @@ export function renderReglages(ctx) {
       <a class="menu-t" href="#/budget"><span class="tr-ic">${I.wallet}</span><strong>Budget</strong><small>${eur(spent)}${s.budgetTotal ? " / " + eur(s.budgetTotal) : ""}</small></a>
       <a class="menu-t" href="#/apres"><span class="tr-ic">${I.image}</span><strong>Après le voyage</strong><small>${ctx.d.photos.length} photos</small></a>
     </div>
-    <section class="card">${sectionHead("Animation de la barre")}
-      
-      <div class="col gap-s">${NAV_ANIMS.map((a) => `<button type="button" class="anim-opt ${a.id === anim ? "on" : ""}" data-act="navAnim" data-id="${a.id}"><strong>${esc(a.label)}${a.isNew ? ' <span class="new-tag">nouveau</span>' : ""}</strong><small>${esc(a.hint)}</small></button>`).join("")}</div>
-    </section>
     ${store.mode === "demo" ? `<div class="card warn"><strong>Mode démo</strong><p class="small">Firebase n'est pas encore branché : les données d'exemple ne sont enregistrées que dans ce navigateur. Suivez le guide (README) pour passer en mode réel.</p>
       <div class="row wrap gap-s"><button type="button" class="btn btn-soft btn-sm" data-act="demoSwitch">Jouer le rôle de l'autre voyageur</button><button type="button" class="btn btn-ghost btn-sm danger" data-act="logout">Réinitialiser la démo</button></div></div>` : ""}
     <section class="card">${sectionHead("Le voyage", `<button type="button" class="btn btn-soft btn-sm" data-act="settingsEdit">${I.edit} Modifier</button>`)}
@@ -276,11 +270,6 @@ export const settingsActions = {
   logout: async (ctx) => {
     if (ctx.store.mode === "demo" && !(await confirmBox("Effacer les données de démo de ce navigateur ?", "Réinitialiser"))) return;
     ctx.store.signOut();
-  },
-  navAnim: (ctx, el) => {
-    setNavAnim(el.dataset.id);
-    document.querySelectorAll(".anim-opt").forEach((b) => b.classList.toggle("on", b.dataset.id === el.dataset.id));
-    demoNav(el.dataset.id);
   },
   demoSwitch: (ctx) => { ctx.store.switchUser(); toast(`Vous êtes maintenant ${ctx.store.me.name}.`); },
 };

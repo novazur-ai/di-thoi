@@ -2,7 +2,7 @@
 
 Web app (installable sur le téléphone) pour Théo & Alessia :
 
-Navigation : **Agenda · Carte · Bible** (barre en pilules, 8 animations au choix dans le Menu). Avant, Budget et Après sont dans le **Menu** (roue dentée).
+Navigation : **Planning · Carte · Bible** (barre en pilules, animation « élastique »). Avant, Budget et Après sont dans le **Menu** (roue dentée).
 
 - **Carte** (accueil) : les étapes reliées sur la carte, l'écran « Aujourd'hui » pendant le voyage, l'hôtel du soir avec « Y aller », les photos sur la carte, le replay animé. Fond « Auto » : aquarelle Stamen (Stadia Maps) vue de loin, satellite MapTiler dès le zoom 10 ; bouton pour forcer Aquarelle, Plan ou Satellite.
 - **Bible** : convertisseur €/₫, phrases utiles avec voix vietnamienne, traducteur vocal FR ⇄ VI, vos liens, urgences (le reste — ambassade, hôpitaux, formalités — dans un volet dépliant).

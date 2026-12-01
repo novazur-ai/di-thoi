@@ -33,7 +33,7 @@ export const MAPTILER_KEY = "DoXu5MCFFfR7DxVQcdUJ";
 // 4) Clé Google Cloud pour la voix vietnamienne et le traducteur
 //    (API « Cloud Translation » + « Cloud Text-to-Speech », clé limitée au site
 //    https://novazur-ai.github.io/* et à ces deux API). Vide = voix du téléphone.
-export const GOOGLE_API_KEY = "";
+export const GOOGLE_API_KEY = "AIzaSyBYJMUwGJsW5f5yJq1V9cnfdd__KEQSxj8";
 
 // Niveau de zoom à partir duquel le mode « Auto » passe en satellite
 export const SATELLITE_FROM_ZOOM = 10;
