@@ -3,12 +3,15 @@ import { createStore, defaultTasks } from "./store.js";
 import { todayISO, fmtClock, uid } from "./utils.js";
 import { toast } from "./ui.js";
 import { renderCarte, renderProgramme, afterProgramme, tripActions } from "./views-trip.js";
-import { renderAvant, renderReglages, planActions, settingsActions } from "./views-plan.js";
+import { renderAvant, renderReglages, renderHistorique, planActions, settingsActions } from "./views-plan.js";
 import { renderBudget, renderApres, renderFamille, moneyActions } from "./views-money.js";
 import { importPhotos } from "./photos.js";
 import { renderBible, bibleActions, onConvInput, onTranslatorSubmit } from "./bible.js";
 import { updateNav } from "./nav.js";
 import { initSheet } from "./sheet.js";
+import { initPresence } from "./presence.js";
+import { initGeo } from "./geo.js";
+import { initVersionCheck } from "./version.js";
 
 const $ = (id) => document.getElementById(id);
 const store = createStore();
@@ -24,7 +27,7 @@ const ctx = {
 };
 const ACTIONS = { ...tripActions, ...planActions, ...settingsActions, ...moneyActions, ...bibleActions };
 const NAV_TABS = ["programme", "carte", "bible"];
-const TABS = [...NAV_TABS, "avant", "budget", "apres", "reglages"];
+const TABS = [...NAV_TABS, "avant", "budget", "apres", "reglages", "historique"];
 
 const route = () => {
   const [tab = "carte", arg = ""] = location.hash.replace(/^#\/?/, "").split("/");
@@ -41,6 +44,11 @@ function render() {
   const isMap = t === "carte";
   $("mapView").hidden = !isMap;
   $("view").hidden = isMap;
+  if (slideDir) {
+    const el = isMap ? $("mapView") : $("view");
+    el.animate?.([{ transform: `translateX(${slideDir * 40}px)`, opacity: 0.4 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "ease-out" });
+    slideDir = 0;
+  }
   if (isMap) return renderCarte(ctx);
 
   const view = $("view");
@@ -62,11 +70,35 @@ function render() {
     : t === "budget" ? renderBudget(ctx)
     : t === "apres" ? renderApres(ctx)
     : t === "bible" ? renderBible(ctx)
+    : t === "historique" ? renderHistorique(ctx)
     : renderReglages(ctx);
   view.dataset.key = key;
   window.scrollTo(0, same ? y : 0);
   if (t === "programme") afterProgramme();
 }
+
+// ---------------------------------------------------------------------
+//  Glisser à gauche / à droite pour changer d'onglet
+// ---------------------------------------------------------------------
+let slideDir = 0;
+(() => {
+  let x0 = 0, y0 = 0, t0 = 0, ok = false;
+  const blocked = (el) => el.closest(".leaflet-container, #sheetHandle, input, textarea, select, dialog, .pills, .bubbles, .bm-pop");
+  document.addEventListener("touchstart", (e) => {
+    const t = e.touches[0];
+    ok = e.touches.length === 1 && !blocked(e.target) && NAV_TABS.includes(route().tab);
+    x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
+  }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (!ok || document.querySelector("dialog[open]")) return;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (Date.now() - t0 > 700 || Math.abs(dx) < 70 || Math.abs(dx) < 1.8 * Math.abs(dy)) return;
+    const i = NAV_TABS.indexOf(route().tab), j = i + (dx < 0 ? 1 : -1);
+    if (j < 0 || j >= NAV_TABS.length) return;
+    slideDir = dx < 0 ? 1 : -1;
+    ctx.go("#/" + NAV_TABS[j]);
+  }, { passive: true });
+})();
 
 // Premier lancement en mode réel : crée les checklists par défaut
 let seeding = false;
@@ -108,6 +140,7 @@ async function boot() {
       $("nav").hidden = false;
       if (store.mode === "demo") document.body.classList.add("is-demo");
       render();
+      if (!ctx._inited) { ctx._inited = true; initPresence(ctx); initGeo(ctx); initVersionCheck(); }
       requestAnimationFrame(() => updateNav(NAV_TABS.includes(route().tab) ? route().tab : route().tab === "" ? "carte" : null, { animate: false }));
     });
   } catch (e) {
@@ -161,11 +194,13 @@ document.addEventListener("change", async (e) => {
     if (el.dataset.upload === "photos") {
       const r = await importPhotos(files, {
         store,
-        fallbackDate: el.dataset.date || todayISO(),
+        fallbackDate: todayISO(),
+        stopId: el.dataset.stop || "",
+        forceDate: el.dataset.date || "",
         onProgress: (i, n) => toast(`Envoi des photos ${i}/${n}…`, 120000),
       });
       let msg = `${r.ok} photo${r.ok > 1 ? "s" : ""} ajoutée${r.ok > 1 ? "s" : ""}.`;
-      if (r.ok && r.noGps === r.ok) msg += " Sans position GPS : rangées par date.";
+
       if (r.errors.length) msg += ` ${r.errors.length} en échec (${r.errors[0]}).`;
       toast(msg, 6000);
     } else {

@@ -1,10 +1,10 @@
 // Service worker : garde l'app (et les fonds de carte déjà vus) disponibles sans réseau.
 // Les données du voyage, elles, sont mises en cache par Firestore.
-const VERSION = "di-thoi-v5";
+const VERSION = "di-thoi-v7";
 const SHELL = [
   "./", "./index.html", "./css/app.css", "./manifest.webmanifest",
   "./js/app.js", "./js/config.js", "./js/store.js", "./js/utils.js", "./js/ui.js", "./js/parts.js",
-  "./js/map.js", "./js/photos.js", "./js/views-trip.js", "./js/views-plan.js", "./js/views-money.js", "./js/bible.js", "./js/nav.js", "./js/sheet.js", "./js/voice.js",
+  "./js/map.js", "./js/photos.js", "./js/views-trip.js", "./js/views-plan.js", "./js/views-money.js", "./js/bible.js", "./js/nav.js", "./js/sheet.js", "./js/voice.js", "./js/presence.js", "./js/geo.js", "./js/places.js", "./js/version.js",
   "./icons/icon-192.png", "./icons/icon-512.png",
 ];
 const CDN = /^https:\/\/(unpkg\.com|cdn\.jsdelivr\.net|www\.gstatic\.com\/firebasejs|fonts\.(googleapis|gstatic)\.com)\//;

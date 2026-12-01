@@ -15,22 +15,7 @@ export const CATS = [
   { value: "shopping", label: "Shopping", color: "#DB2777" },
   { value: "autre", label: "Autre", color: "#64748B" },
 ];
-const SPLITS = [
-  { value: "moitie", label: "Partagé 50/50" },
-  { value: "perso", label: "Pour le payeur seulement" },
-  { value: "autre", label: "Entièrement pour l'autre" },
-];
 
-// Solde : positif = le 2e voyageur doit au 1er
-export function balance(expenses) {
-  const [A, B] = TRAVELERS;
-  let bal = 0;
-  for (const e of expenses) {
-    const x = e.split === "moitie" ? e.eur / 2 : e.split === "autre" ? e.eur : 0;
-    bal += e.payer === A.id ? x : e.payer === B.id ? -x : 0;
-  }
-  return Math.round(bal * 100) / 100;
-}
 
 // =====================================================================
 //  BUDGET
@@ -42,9 +27,6 @@ export function renderBudget(ctx) {
   const plan = +s.budgetTotal || 0;
   const pct = plan ? Math.min(100, (total / plan) * 100) : 0;
   const byCat = CATS.map((c) => ({ ...c, v: exp.filter((e) => (e.category || "autre") === c.value).reduce((a, e) => a + e.eur, 0) })).filter((c) => c.v > 0);
-  const bal = balance(d.expenses);
-  const [A, B] = TRAVELERS;
-  const debtor = bal > 0 ? B : A, creditor = bal > 0 ? A : B;
   const paid = TRAVELERS.map((t) => ({ t, v: exp.filter((e) => e.payer === t.id).reduce((a, e) => a + e.eur, 0) }));
   const groups = {};
   [...d.expenses].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0)).forEach((e) => (groups[e.date || ""] ||= []).push(e));
@@ -59,16 +41,13 @@ export function renderBudget(ctx) {
       <div class="legend">${byCat.map((c) => `<span><i style="background:${c.color}"></i>${esc(c.label)} ${Math.round((c.v / total) * 100)} %</span>`).join("")}</div>` : ""}
       <div class="paid">${paid.map((p) => `<span>${avatar(p.t.id, 22)} ${esc(p.t.name)} a payé <b>${eur(p.v)}</b></span>`).join("")}</div>
     </section>
-    ${Math.abs(bal) >= 0.5
-      ? `<div class="banner"><span><strong>${esc(debtor.name)}</strong> doit <strong>${eur(Math.abs(bal))}</strong> à ${esc(creditor.name)}</span><button type="button" class="btn btn-dark btn-sm" data-act="settle">Équilibrer</button></div>`
-      : `<div class="banner ok">Vous êtes à l'équilibre.</div>`}
     <div class="rate small muted">${s.vndPerEur ? `1 € = ${Math.round(s.vndPerEur).toLocaleString("fr-FR")} ₫${s.rateDate ? ` · taux du ${esc(new Date(s.rateDate).toLocaleDateString("fr-FR"))}` : " · saisi à la main"}` : "Taux € / ₫ pas encore renseigné."}
       <button type="button" class="link" data-act="rateUpdate">Mettre à jour</button> · <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></div>
     ${Object.keys(groups).length ? Object.entries(groups).map(([day, list]) => `<h3 class="h3">${day ? esc(fmtDayLong(day)) : "Sans date"}</h3>
       <div class="card list">${list.map((e) => {
         const c = CATS.find((x) => x.value === e.category);
         return `<button type="button" class="exp" data-act="expEdit" data-id="${esc(e.id)}">${avatar(e.payer, 30)}
-          <span class="grow"><strong>${esc(e.label)}</strong><small>${esc(c ? c.label : e.category === "remboursement" ? "Remboursement" : "Autre")} · ${esc((SPLITS.find((x) => x.value === e.split) || {}).label || "")}</small></span>
+          <span class="grow"><strong>${esc(e.label)}</strong><small>${esc(c ? c.label : e.category === "remboursement" ? "Remboursement" : "Autre")} · payé par ${esc(trav(e.payer).name)}</small></span>
           <span class="amt">${eur(e.eur)}${e.currency === "VND" ? `<small>${vnd(e.amount)}</small>` : ""}</span></button>`;
       }).join("")}</div>`).join("")
       : empty(I.wallet, "Aucune dépense", "Saisissez une dépense en euros ou en dongs : la conversion et le partage entre vous deux sont automatiques.")}
@@ -79,11 +58,10 @@ async function expForm(ctx, x = {}) {
   const r = await form({
     title: x.id ? "Modifier la dépense" : "Nouvelle dépense",
     fields: [
-      { name: "label", label: "Quoi ?", required: true, value: x.label, placeholder: "ex. Dîner" },
+      { name: "label", label: "Quoi ?", value: x.label, placeholder: "ex. Dîner (facultatif)" },
       { name: "amount", label: "Montant", type: "number", required: true, value: x.amount ?? "" },
       { name: "currency", label: "Devise", type: "select", value: x.currency || "VND", options: [{ value: "VND", label: "Dong (₫)" }, { value: "EUR", label: "Euro (€)" }] },
       { name: "payer", label: "Payé par", type: "select", value: x.payer || ctx.me.id, options: TRAVELERS.map((t) => ({ value: t.id, label: t.name })) },
-      { name: "split", label: "Pour qui ?", type: "select", value: x.split || "moitie", options: SPLITS },
       { name: "category", label: "Catégorie", type: "select", value: x.category || "repas", options: [...CATS, ...(x.category === "remboursement" ? [{ value: "remboursement", label: "Remboursement" }] : [])] },
       { name: "date", label: "Date", type: "date", value: x.date || todayISO() },
     ],
@@ -95,7 +73,7 @@ async function expForm(ctx, x = {}) {
   if (r.currency === "VND" && !rate) { await updateRate(ctx); rate = ctx.store.data.settings.vndPerEur; }
   if (r.currency === "VND" && !rate) return toast("Renseignez d'abord le taux € / ₫ (Réglages).");
   const eurV = r.currency === "EUR" ? r.amount : Math.round((r.amount / rate) * 100) / 100;
-  const data = { ...r, eur: eurV, rate: r.currency === "VND" ? rate : 1 };
+  const data = { ...r, label: r.label || (CATS.find((c) => c.value === r.category) || {}).label || "Dépense", eur: eurV, rate: r.currency === "VND" ? rate : 1 };
   if (x.id) ctx.store.update("expenses", x.id, data); else ctx.store.add("expenses", data);
 }
 
@@ -212,13 +190,6 @@ export const moneyActions = {
   expAdd: (ctx) => expForm(ctx),
   expEdit: (ctx, el) => expForm(ctx, ctx.d.expenses.find((e) => e.id === el.dataset.id)),
   rateUpdate: (ctx) => updateRate(ctx),
-  settle: async (ctx) => {
-    const bal = balance(ctx.d.expenses);
-    const [A, B] = TRAVELERS;
-    const debtor = bal > 0 ? B : A, creditor = bal > 0 ? A : B;
-    if (!(await confirmBox(`Enregistrer que ${debtor.name} a remboursé ${eur(Math.abs(bal))} à ${creditor.name} ?`, "Enregistrer"))) return;
-    ctx.store.add("expenses", { label: `Remboursement à ${creditor.name}`, amount: Math.abs(bal), currency: "EUR", eur: Math.abs(bal), payer: debtor.id, split: "autre", category: "remboursement", date: todayISO() });
-  },
   galWho: (ctx, el) => { ctx.ui.gallery.who = el.dataset.id; ctx.render(); },
   galStop: (ctx, el) => { ctx.ui.gallery.stop = el.value; ctx.render(); },
   carnet: (ctx) => buildCarnet(ctx),

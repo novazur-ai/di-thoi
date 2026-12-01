@@ -2,10 +2,21 @@
 import { FIREBASE_CONFIG, TRAVELERS, TRIP_ID, FIREBASE_VERSION } from "./config.js";
 import { uid } from "./utils.js";
 
-export const COLLECTIONS = ["stops", "items", "tasks", "transports", "expenses", "photos", "checkins", "ideas", "docs", "links"];
+export const COLLECTIONS = ["stops", "items", "tasks", "transports", "expenses", "photos", "checkins", "ideas", "docs", "links", "presence"];
+// Collections dont les ajouts apparaissent dans l'historique
+const LOGGED = {
+  stops: (d) => `a ajouté l'étape « ${d.name} »`,
+  items: (d) => `a ajouté « ${d.title} » au planning`,
+  expenses: (d) => `a noté une dépense : ${d.label} (${Math.round(d.eur || 0)} €)`,
+  transports: (d) => `a ajouté le trajet ${d.from} → ${d.to}`,
+  tasks: (d) => `a ajouté « ${d.label} » à la liste`,
+  ideas: (d) => `a eu une idée de génie : ${d.title}`,
+  docs: (d) => `a ajouté le document ${d.name}`,
+  links: (d) => `a ajouté le lien « ${d.title} »`,
+};
 export const isDemo = () => !FIREBASE_CONFIG.apiKey || new URLSearchParams(location.search).has("demo");
 
-const emptyData = () => Object.fromEntries([["settings", {}], ...COLLECTIONS.map((c) => [c, []])]);
+const emptyData = () => Object.fromEntries([["settings", {}], ["activity", []], ...COLLECTIONS.map((c) => [c, []])]);
 
 export async function travelerByEmail(email) {
   if (!email) return null;
@@ -27,6 +38,12 @@ class BaseStore {
     this._t = null;
   }
   onChange(fn) { this._subs.add(fn); }
+  // Historique : une ligne par ajout (les photos sont regroupées par envoi)
+  logActivity(col, text) {
+    if (!this.me) return;
+    this._addRaw("activity", { col, text, by: this.me.id, at: Date.now() });
+  }
+  _maybeLog(c, data) { if (LOGGED[c]) try { this.logActivity(c, LOGGED[c](data)); } catch {} }
   emit() {
     clearTimeout(this._t);
     this._t = setTimeout(() => this._subs.forEach((f) => f(this.data)), 30);
@@ -84,6 +101,13 @@ class FirebaseStore extends BaseStore {
         this.emit();
       }, err)
     );
+    const F = this.F;
+    this._unsubs.push(
+      onSnapshot(F.query(this.col("activity"), F.orderBy("at", "desc"), F.limit(150)), (snap) => {
+        this.data.activity = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        this.emit();
+      }, err)
+    );
     COLLECTIONS.forEach((c) =>
       this._unsubs.push(
         onSnapshot(this.col(c), (snap) => {
@@ -108,10 +132,19 @@ class FirebaseStore extends BaseStore {
   signOut() { return this.A.signOut(this.auth); }
 
   // Écritures « optimistes » : l'écran se met à jour tout de suite, même hors ligne
-  add(c, data) {
+  _addRaw(c, data) {
     const ref = this.F.doc(this.col(c));
-    this.F.setDoc(ref, { ...data, by: this.me?.id || "", createdAt: Date.now() }).catch(report);
+    this.F.setDoc(ref, data).catch(report);
     return ref.id;
+  }
+  add(c, data) {
+    const id = this._addRaw(c, { ...data, by: this.me?.id || "", createdAt: Date.now() });
+    this._maybeLog(c, data);
+    return id;
+  }
+  setPresence(online) {
+    if (!this.me) return;
+    this.F.setDoc(this.F.doc(this.col("presence"), this.me.id), { online, at: Date.now() }).catch(() => {});
   }
   update(c, id, patch) { this.F.updateDoc(this.F.doc(this.col(c), id), patch).catch(report); }
   remove(c, id) { this.F.deleteDoc(this.F.doc(this.col(c), id)).catch(report); }
@@ -181,11 +214,26 @@ class DemoStore extends BaseStore {
     this.emit();
   }
 
+  _addRaw(c, data) {
+    const id = uid();
+    (this.data[c] ||= []).unshift({ ...data, id });
+    if (c === "activity") this.data.activity = this.data.activity.slice(0, 150);
+    this.commit();
+    return id;
+  }
   add(c, data) {
     const id = uid();
     this.data[c].push({ ...data, id, by: this.me.id, createdAt: Date.now() });
     this.commit();
+    this._maybeLog(c, data);
     return id;
+  }
+  setPresence(online) {
+    if (!this.me) return;
+    const list = (this.data.presence ||= []);
+    const x = list.find((p) => p.id === this.me.id);
+    if (x) Object.assign(x, { online, at: Date.now() }); else list.push({ id: this.me.id, online, at: Date.now() });
+    this.commit();
   }
   update(c, id, patch) {
     const x = this.data[c].find((d) => d.id === id);

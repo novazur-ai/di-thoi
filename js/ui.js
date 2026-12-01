@@ -1,5 +1,6 @@
 // Composants d'interface : icônes, toasts, formulaires en fenêtre
 import { esc, parseMapsUrl, hasGeo } from "./utils.js";
+import { suggest, newSession } from "./places.js";
 
 const sv = (d, extra = "") =>
   `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
@@ -108,11 +109,14 @@ export function form({ title, intro = "", fields = [], submitLabel = "Enregistre
         const row = f.querySelector(`[data-row="${fd.name}"]`);
         if (row && row.hidden) continue;
         if (fd.type === "place") {
-          out[fd.name] = {
-            mapsUrl: f.elements[fd.name + "_url"].value.trim(),
-            lat: f.elements[fd.name + "_lat"].value === "" ? null : +f.elements[fd.name + "_lat"].value,
-            lng: f.elements[fd.name + "_lng"].value === "" ? null : +f.elements[fd.name + "_lng"].value,
-          };
+          const q = f.elements[fd.name + "_q"].value.trim();
+          if (fd.required && !q) {
+            f.querySelector(".dlg-err").textContent = `« ${fd.label} » est obligatoire.`;
+            f.elements[fd.name + "_q"].focus();
+            return;
+          }
+          const num = (k) => (f.elements[fd.name + k].value === "" ? null : +f.elements[fd.name + k].value);
+          out[fd.name] = { name: q, lat: num("_lat"), lng: num("_lng"), mapsUrl: f.elements[fd.name + "_url"].value, placeId: f.elements[fd.name + "_pid"].value };
           continue;
         }
         const el = f.elements[fd.name];
@@ -154,16 +158,17 @@ function fieldHtml(fd) {
     case "place": {
       const p = v || {};
       return `<div class="field place" data-row="${fd.name}">
-        <label for="${id}_url">${esc(fd.label || "Lieu")}</label>
-        <input id="${id}_url" name="${fd.name}_url" type="url" inputmode="url" placeholder="Coller un lien Google Maps (facultatif)" value="${esc(p.mapsUrl || "")}">
+        <label for="${id}_q">${esc(fd.label || "Lieu")}${req}</label>
+        <div class="ac">
+          <input id="${id}_q" name="${fd.name}_q" type="text" value="${esc(p.name || "")}" placeholder="${esc(fd.placeholder || "Rechercher un lieu (3 lettres min.)")}"
+            autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}_list">
+          <ul class="ac-list" id="${id}_list" role="listbox" hidden></ul>
+        </div>
         <input type="hidden" name="${fd.name}_lat" value="${hasGeo(p) ? p.lat : ""}">
         <input type="hidden" name="${fd.name}_lng" value="${hasGeo(p) ? p.lng : ""}">
-        <div class="place-actions">
-          <button type="button" class="btn btn-soft btn-sm" data-search>${I.pin} Chercher le lieu</button>
-          <button type="button" class="btn btn-soft btn-sm" data-here>${I.locate} Ma position</button>
-        </div>
-        <div class="place-status muted"></div>
-        <div class="place-results"></div>
+        <input type="hidden" name="${fd.name}_url" value="${esc(p.mapsUrl || "")}">
+        <input type="hidden" name="${fd.name}_pid" value="${esc(p.placeId || "")}">
+        <small class="place-status"></small>
       </div>`;
     }
     default:
@@ -175,61 +180,57 @@ function fieldHtml(fd) {
 
 function setupPlace(f, fd) {
   const row = f.querySelector(`[data-row="${fd.name}"]`);
-  const url = f.elements[fd.name + "_url"], lat = f.elements[fd.name + "_lat"], lng = f.elements[fd.name + "_lng"];
-  const status = row.querySelector(".place-status"), results = row.querySelector(".place-results");
-  const show = () => {
-    status.textContent = lat.value ? `Position enregistrée : ${(+lat.value).toFixed(4)}, ${(+lng.value).toFixed(4)}` : "Pas encore de position sur la carte.";
+  const q = f.elements[fd.name + "_q"], list = row.querySelector(".ac-list"), status = row.querySelector(".place-status");
+  const H = (k) => f.elements[fd.name + k];
+  let timer = null, session = null, items = [], seq = 0;
+  const showStatus = () => {
+    status.textContent = H("_lat").value ? "Lieu placé sur la carte" : q.value.trim() ? "Choisissez un lieu dans la liste" : "";
+    status.classList.toggle("ok", !!H("_lat").value);
   };
-  const set = (p) => { lat.value = p ? p.lat : ""; lng.value = p ? p.lng : ""; show(); };
-  show();
-  url.addEventListener("change", () => {
-    const p = parseMapsUrl(url.value);
-    if (p) set(p);
-    else if (url.value && /goo\.gl|maps\.app/.test(url.value))
-      status.textContent = "Lien court : gardé pour le bouton Maps. Utilisez « Chercher le lieu » pour le placer sur la carte.";
-  });
-  row.querySelector("[data-here]").onclick = () => {
-    if (!navigator.geolocation) return (status.textContent = "Géolocalisation indisponible.");
-    status.textContent = "Recherche de votre position…";
-    navigator.geolocation.getCurrentPosition(
-      (pos) => set({ lat: +pos.coords.latitude.toFixed(6), lng: +pos.coords.longitude.toFixed(6) }),
-      () => (status.textContent = "Position refusée ou introuvable."),
-      { enableHighAccuracy: true, timeout: 15000 }
-    );
+  const set = (p) => {
+    H("_lat").value = p?.lat ?? ""; H("_lng").value = p?.lng ?? "";
+    H("_url").value = p?.mapsUrl || ""; H("_pid").value = p?.placeId || "";
+    showStatus();
   };
-  row.querySelector("[data-search]").onclick = async () => {
-    const q = (fd.searchFrom && f.elements[fd.searchFrom]?.value.trim()) || "";
-    if (!q) return (status.textContent = "Écrivez d'abord le nom du lieu.");
-    status.textContent = "Recherche…";
-    results.innerHTML = "";
-    try {
-      let list = await nominatim(q, "vn");
-      if (!list.length) list = await nominatim(q, "");
-      if (!list.length) return (status.textContent = "Aucun résultat. Essayez un nom plus précis ou collez un lien Google Maps.");
-      status.textContent = "Choisissez le bon lieu :";
-      results.innerHTML = list
-        .map((r, i) => `<button type="button" class="result" data-i="${i}">${esc(r.display_name)}</button>`)
-        .join("");
-      results.querySelectorAll("[data-i]").forEach((b) => {
-        b.onclick = () => {
-          const r = list[+b.dataset.i];
-          set({ lat: +(+r.lat).toFixed(6), lng: +(+r.lon).toFixed(6) });
-          results.innerHTML = "";
-        };
-      });
-    } catch {
-      status.textContent = "Recherche impossible (réseau ?).";
-    }
-  };
-}
+  const close = () => { list.hidden = true; list.innerHTML = ""; q.setAttribute("aria-expanded", "false"); };
+  showStatus();
 
-// Recherche de lieux OpenStreetMap (Nominatim) — utilisée seulement au clic
-async function nominatim(q, cc) {
-  const u = new URL("https://nominatim.openstreetmap.org/search");
-  u.search = new URLSearchParams({ format: "jsonv2", limit: "5", "accept-language": "fr", q, ...(cc ? { countrycodes: cc } : {}) });
-  const r = await fetch(u);
-  if (!r.ok) throw new Error("nominatim");
-  return r.json();
+  q.addEventListener("focus", async () => { session ||= await newSession(); });
+  q.addEventListener("input", () => {
+    const v = q.value.trim();
+    set(null);
+    // Lien Google Maps collé : on garde le lien et la position s'il la contient
+    if (/^https?:\/\//.test(v)) {
+      const pt = parseMapsUrl(v);
+      H("_url").value = v;
+      if (pt) { H("_lat").value = pt.lat; H("_lng").value = pt.lng; }
+      close(); showStatus();
+      return;
+    }
+    clearTimeout(timer);
+    if (v.length < 3) return close();
+    timer = setTimeout(async () => {
+      const my = ++seq;
+      try { items = await suggest(v, session); } catch { items = []; }
+      if (my !== seq) return;
+      list.innerHTML = items.length
+        ? items.map((it, i) => `<li role="option" data-i="${i}"><strong>${esc(it.main)}</strong>${it.secondary ? `<small>${esc(it.secondary)}</small>` : ""}</li>`).join("")
+        : `<li class="none">Aucun lieu trouvé</li>`;
+      list.hidden = false;
+      q.setAttribute("aria-expanded", "true");
+    }, 280);
+  });
+  list.addEventListener("click", async (e) => {
+    const li = e.target.closest("[data-i]");
+    if (!li) return;
+    const it = items[+li.dataset.i];
+    close();
+    q.value = it.main;
+    status.textContent = "…";
+    try { set(await it.resolve()); session = await newSession(); }
+    catch { status.textContent = "Position introuvable, réessayez."; }
+  });
+  q.addEventListener("keydown", (e) => { if (e.key === "Escape" && !list.hidden) { e.preventDefault(); e.stopPropagation(); close(); } });
 }
 
 // ---------- Visionneuse photo ----------

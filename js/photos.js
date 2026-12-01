@@ -45,7 +45,8 @@ export function guessStop(stops, dateISO, lat, lng) {
 }
 
 // Traite et envoie une liste de fichiers. fallbackDate : jour affiché quand la photo n'a pas de date.
-export async function importPhotos(files, { store, fallbackDate, onProgress }) {
+// Contexte : stopId = envoi depuis une étape ; forceDate = envoi depuis un jour du planning.
+export async function importPhotos(files, { store, fallbackDate, stopId: ctxStop = "", forceDate = "", onProgress }) {
   const list = [...files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name));
   let ok = 0, noGps = 0;
   const errors = [];
@@ -66,17 +67,32 @@ export async function importPhotos(files, { store, fallbackDate, onProgress }) {
       const id = uid();
       const up1 = await store.upload(`photos/${id}.jpg`, full.blob);
       const up2 = await store.upload(`photos/${id}_t.jpg`, thumb.blob);
-      const date = meta.date || fallbackDate || toISO(new Date());
+      let date = meta.date || fallbackDate || toISO(new Date());
+      let stopId;
+      if (ctxStop) {
+        // Envoyée depuis une étape : elle y reste ; date de la photo si elle tombe pendant l'étape, sinon 1er jour de l'étape
+        const st = store.data.stops.find((x) => x.id === ctxStop);
+        stopId = ctxStop;
+        if (st?.arrive && !(meta.date && meta.date >= st.arrive && meta.date <= (st.depart || st.arrive))) date = st.arrive;
+      } else if (forceDate) {
+        // Envoyée depuis un jour du planning : rangée ce jour-là, sauf si sa date tombe un autre jour du voyage
+        const { startDate: a, endDate: b } = store.data.settings || {};
+        date = meta.date && a && b && meta.date >= a && meta.date <= b ? meta.date : forceDate;
+        stopId = guessStop(store.data.stops, date, meta.lat, meta.lng);
+      } else {
+        stopId = guessStop(store.data.stops, date, meta.lat, meta.lng);
+      }
       if (meta.lat == null) noGps++;
       store.add("photos", {
         path: up1.path, url: up1.url, thumbPath: up2.path, thumbUrl: up2.url,
         w: full.w, h: full.h, date, takenAt: meta.takenAt, lat: meta.lat, lng: meta.lng,
-        stopId: guessStop(store.data.stops, date, meta.lat, meta.lng), name: f.name,
+        stopId, name: f.name,
       });
       ok++;
     } catch (e) {
       errors.push(`${f.name} : ${e.message || e}`);
     }
   }
+  if (ok) store.logActivity("photos", `a ajouté ${ok} photo${ok > 1 ? "s" : ""}`);
   return { ok, noGps, errors };
 }

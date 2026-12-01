@@ -4,6 +4,8 @@ import { esc, sortStops, daysOfTrip, diffDays, fmtShort, fmtFull, fmtDayLong, fm
 import { I, KIND_ICON, form, toast, confirmBox } from "./ui.js";
 import { trav, stopDates, extLink, uploadBtn, empty, sectionHead, addBtn, avatar } from "./parts.js";
 import { itemForm } from "./views-trip.js";
+import { presenceHtml, partnerOf } from "./presence.js";
+import { versionSectionHtml, forceUpdate } from "./version.js";
 
 const SEGMENTS = [
   { value: "approche", label: "Trajet vers l'aéroport" },
@@ -87,7 +89,7 @@ export function renderAvant(ctx) {
       <p class="muted small">${valDone} objet${valDone > 1 ? "s" : ""} sur ${val.length}</p>
       ${val.sort((a, b) => a.done - b.done).map(taskRow).join("")}
       ${addBtn("taskAdd", "Ajouter un objet", `data-list="valise-${vt}"`)}</section>
-    <section class="card">${sectionHead("Boîte à idées", addBtn("ideaAdd"))}
+    <section class="card">${sectionHead("Des idées de génie", addBtn("ideaAdd"))}
       ${ideas.length ? ideas.map((x) => `<div class="idea"><span class="tr-ic">${I.bulb}</span><div class="grow"><strong>${esc(x.title)}</strong>${x.note ? `<small>${esc(x.note)}</small>` : ""}${extLink(mapsLink(x), "Google Maps")}</div>
         <div class="col gap-s"><button type="button" class="btn btn-soft btn-sm" data-act="ideaPlan" data-id="${esc(x.id)}">Planifier</button>
         <button type="button" class="icon-btn sm" data-act="ideaEdit" data-id="${esc(x.id)}" aria-label="Modifier">${I.edit}</button></div></div>`).join("")
@@ -141,14 +143,14 @@ async function ideaForm(ctx, x = {}) {
     title: x.id ? "Modifier l'idée" : "Nouvelle idée",
     fields: [
       { name: "title", label: "Idée", required: true, value: x.title, placeholder: "ex. Cours de cuisine" },
-      { name: "place", label: "Lieu", type: "place", searchFrom: "title", value: { mapsUrl: x.mapsUrl, lat: x.lat, lng: x.lng } },
+      { name: "place", label: "Lieu (facultatif)", type: "place", value: { name: x.place, mapsUrl: x.mapsUrl, lat: x.lat, lng: x.lng, placeId: x.placeId } },
       { name: "note", label: "Note", type: "textarea", value: x.note },
     ],
     deleteLabel: x.id ? "Supprimer" : "",
   });
   if (!r) return;
   if (r.__delete) { ctx.store.remove("ideas", x.id); return; }
-  const data = { title: r.title, note: r.note, mapsUrl: r.place.mapsUrl, lat: r.place.lat, lng: r.place.lng };
+  const data = { title: r.title, note: r.note, place: r.place.name, mapsUrl: r.place.mapsUrl, lat: r.place.lat, lng: r.place.lng, placeId: r.place.placeId };
   if (x.id) ctx.store.update("ideas", x.id, data); else ctx.store.add("ideas", data);
 }
 
@@ -164,7 +166,7 @@ export const planActions = {
   ideaPlan: async (ctx, el) => {
     const x = ctx.d.ideas.find((t) => t.id === el.dataset.id);
     const days = daysOfTrip(ctx.s);
-    const r = await itemForm(ctx, {}, { title: x.title, mapsUrl: x.mapsUrl, lat: x.lat, lng: x.lng, date: days[0] || "", slot: "matin" });
+    const r = await itemForm(ctx, {}, { title: x.title, place: x.place, mapsUrl: x.mapsUrl, lat: x.lat, lng: x.lng, placeId: x.placeId, date: days[0] || "", slot: "matin" });
     if (r) { ctx.store.remove("ideas", x.id); toast("Idée ajoutée au programme."); }
   },
   docDel: async (ctx, el) => {
@@ -184,11 +186,13 @@ export function renderReglages(ctx) {
   const tasks = ctx.d.tasks, tDone = tasks.filter((t) => t.done).length;
   const spent = ctx.d.expenses.filter((e) => e.category !== "remboursement").reduce((a, e) => a + (e.eur || 0), 0);
   return `<div class="page">
-    <div class="page-head"><h1>Menu</h1><a class="btn btn-ghost btn-sm" href="#/carte">${I.back} Carte</a></div>
+    <div class="page-head"><h1>Menu</h1>${presenceHtml(ctx, 30)}</div>
     <div class="menu-tiles">
       <a class="menu-t" href="#/avant"><span class="tr-ic">${I.check}</span><strong>Avant de partir</strong><small>${tDone}/${tasks.length} tâches</small></a>
       <a class="menu-t" href="#/budget"><span class="tr-ic">${I.wallet}</span><strong>Budget</strong><small>${eur(spent)}${s.budgetTotal ? " / " + eur(s.budgetTotal) : ""}</small></a>
       <a class="menu-t" href="#/apres"><span class="tr-ic">${I.image}</span><strong>Après le voyage</strong><small>${ctx.d.photos.length} photos</small></a>
+      <a class="menu-t" href="#/historique"><span class="tr-ic">${I.clock}</span><strong>Historique</strong><small>Derniers ajouts</small></a>
+      <button type="button" class="menu-t" data-act="replay"><span class="tr-ic">${I.play}</span><strong>Rejouer le voyage</strong><small>Sur la carte</small></button>
     </div>
     ${store.mode === "demo" ? `<div class="card warn"><strong>Mode démo</strong><p class="small">Firebase n'est pas encore branché : les données d'exemple ne sont enregistrées que dans ce navigateur. Suivez le guide (README) pour passer en mode réel.</p>
       <div class="row wrap gap-s"><button type="button" class="btn btn-soft btn-sm" data-act="demoSwitch">Jouer le rôle de l'autre voyageur</button><button type="button" class="btn btn-ghost btn-sm danger" data-act="logout">Réinitialiser la démo</button></div></div>` : ""}
@@ -211,7 +215,8 @@ export function renderReglages(ctx) {
     <section class="card">${sectionHead("Compte")}
       <p>${me ? `${avatar(me.id, 26)} Connecté en tant que <strong>${esc(me.name)}</strong>${me.email ? ` (${esc(me.email)})` : ""}` : ""}</p>
       ${store.mode === "firebase" ? `<button type="button" class="btn btn-ghost btn-sm danger" data-act="logout">Se déconnecter</button>` : ""}</section>
-    <p class="credits small muted">Fonds de carte © Stadia Maps, © Stamen Design, © MapTiler, © OpenStreetMap · Recherche de lieux : Nominatim (OpenStreetMap) · Taux : <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a> · Image du trajet : Natural Earth.</p>
+    ${versionSectionHtml()}
+    <p class="credits small muted">Fonds de carte © Stadia Maps, © Stamen Design, © MapTiler, © OpenStreetMap · Recherche de lieux : Google, Nominatim (OpenStreetMap) · Taux : <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a> · Image du trajet : Natural Earth.</p>
   </div>`;
 }
 
@@ -223,12 +228,16 @@ export function publicSnapshot(ctx) {
     stops: sortStops(d.stops).map((x) => pick(x, ["id", "name", "arrive", "depart", "lat", "lng"])),
     items: d.items.map((x) => pick(x, ["date", "slot", "time", "title", "lat", "lng", "mapsUrl"])),
     photos: d.photos.filter((p) => /^https:/.test(p.url || "")).map((p) => pick(p, ["id", "url", "thumbUrl", "date", "stopId", "lat", "lng", "by", "takenAt"])),
-    checkins: d.checkins.map((x) => pick(x, ["lat", "lng", "at"])),
+    checkins: d.checkins.map((x) => pick(x, ["lat", "lng", "at", "by"])),
     updatedAt: Date.now(),
   };
 }
 
 export const settingsActions = {
+  forceUpdate: async (ctx, el) => {
+    el.disabled = true; el.textContent = "Mise à jour…";
+    await forceUpdate(() => toast("Dépôt injoignable : on recharge la version en cache."));
+  },
   settingsEdit: async (ctx) => {
     const s = ctx.s;
     const r = await form({
@@ -271,5 +280,34 @@ export const settingsActions = {
     if (ctx.store.mode === "demo" && !(await confirmBox("Effacer les données de démo de ce navigateur ?", "Réinitialiser"))) return;
     ctx.store.signOut();
   },
+  histWho: (ctx, el) => { ctx.ui.histWho = el.dataset.id; ctx.render(); },
   demoSwitch: (ctx) => { ctx.store.switchUser(); toast(`Vous êtes maintenant ${ctx.store.me.name}.`); },
 };
+
+// =====================================================================
+//  HISTORIQUE (derniers ajouts, par personne)
+// =====================================================================
+const COL_ICON = { stops: "map", items: "cal", expenses: "wallet", transports: "plane", tasks: "check", ideas: "bulb", docs: "file", links: "link", photos: "image" };
+
+export function renderHistorique(ctx) {
+  const { ui, d } = ctx;
+  const who = ui.histWho || partnerOf(ctx).id;
+  const list = (d.activity || []).filter((a) => a.by === who).sort((a, b) => b.at - a.at);
+  const dayKey = (t) => new Date(t).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  const today = dayKey(Date.now()), yesterday = dayKey(Date.now() - 864e5);
+  const groups = [];
+  list.forEach((a) => {
+    const k = dayKey(a.at);
+    const g = groups[groups.length - 1];
+    if (g && g.k === k) g.items.push(a); else groups.push({ k, items: [a] });
+  });
+  return `<div class="page">
+    <a class="back" href="#/reglages">${I.back} Menu</a>
+    <div class="page-head"><h1>Historique</h1>${presenceHtml(ctx, 30)}</div>
+    <div class="seg big">${TRAVELERS.map((t) => `<button type="button" class="${t.id === who ? "on" : ""}" data-act="histWho" data-id="${t.id}">${esc(t.name)}</button>`).join("")}</div>
+    ${groups.length ? groups.map((g) => `<h3 class="h3">${g.k === today ? "Aujourd'hui" : g.k === yesterday ? "Hier" : esc(g.k)}</h3>
+      <div class="card list">${g.items.map((a) => `<div class="hist"><span class="tr-ic">${I[COL_ICON[a.col]] || I.plus}</span>
+        <span class="grow">${esc(a.text)}</span><small>${new Date(a.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</small></div>`).join("")}</div>`).join("")
+      : empty(I.clock, "Rien pour l'instant", "Les ajouts apparaîtront ici au fil de l'eau.")}
+  </div>`;
+}

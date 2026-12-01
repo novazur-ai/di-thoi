@@ -1,6 +1,6 @@
 // Petits morceaux d'interface réutilisés par plusieurs écrans
 import { TRAVELERS } from "./config.js";
-import { esc, safeUrl, fmtShort, diffDays } from "./utils.js";
+import { esc, safeUrl, fmtShort, diffDays, grabLink, hasGeo } from "./utils.js";
 import { I } from "./ui.js";
 
 export const trav = (id) => TRAVELERS.find((t) => t.id === id) || { id, name: id || "?", color: "#64748B" };
@@ -24,8 +24,14 @@ export const stopDates = (s) =>
 export const extLink = (url, label, cls = "link") =>
   safeUrl(url) ? `<a class="${cls}" href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${label}</a>` : "";
 
-export const uploadBtn = (kind, { date = "", label = "+ Photo", cls = "btn btn-primary", accept = "image/*" } = {}) =>
-  `<label class="${cls} upload">${esc(label)}<input type="file" ${kind === "photos" ? "multiple" : ""} accept="${accept}" data-upload="${kind}" data-date="${esc(date)}"></label>`;
+// Lien Grab (intent:// sur Android) : pas de target=_blank pour que l'appli s'ouvre
+export const grabBtn = (o, cls = "link grab") => {
+  const u = grabLink(o);
+  return `<a class="${cls}" href="${esc(u)}" ${u.startsWith("https:") ? 'target="_blank" rel="noopener"' : ""}>Grab</a>`;
+};
+
+export const uploadBtn = (kind, { date = "", stop = "", label = "+ Photo", cls = "btn btn-primary", accept = "image/*" } = {}) =>
+  `<label class="${cls} upload">${esc(label)}<input type="file" ${kind === "photos" ? "multiple" : ""} accept="${accept}" data-upload="${kind}" data-date="${esc(date)}" data-stop="${esc(stop)}"></label>`;
 
 export function photoGrid(photos, { limit = 0, cls = "grid-photos" } = {}) {
   const list = [...photos].sort((a, b) => (a.takenAt || a.createdAt || 0) - (b.takenAt || b.createdAt || 0));

@@ -136,3 +136,12 @@ export const download = (blob, name) => {
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 };
+
+// Bouton Grab : sur Android, ouvre l'appli Grab avec la destination pré-remplie
+// (lien non documenté officiellement par Grab, à tester ; sinon site de Grab).
+export function grabLink(o) {
+  const android = /Android/i.test(navigator.userAgent);
+  if (!android || !hasGeo(o)) return "https://www.grab.com/vn/";
+  const fallback = encodeURIComponent("https://play.google.com/store/apps/details?id=com.grabtaxi.passenger");
+  return `intent://open?screenType=BOOKING&dropOffLatitude=${o.lat}&dropOffLongitude=${o.lng}#Intent;scheme=grab;package=com.grabtaxi.passenger;S.browser_fallback_url=${fallback};end`;
+}

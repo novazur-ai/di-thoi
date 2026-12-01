@@ -1,6 +1,6 @@
 // Carte interactive (Leaflet), replay animé et image du trajet
 import { sortStops, hasGeo, esc, stopStatus, fmtShort, loadScript } from "./utils.js";
-import { MAPTILER_KEY, SATELLITE_FROM_ZOOM } from "./config.js";
+import { MAPTILER_KEY, SATELLITE_FROM_ZOOM, TRAVELERS } from "./config.js";
 
 const JADE = "#0B6E5F", ORANGE = "#EA580C";
 const TOPO_JS = "https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js";
@@ -96,6 +96,7 @@ export function createMap(el, { zoomPos = "topright", control = true } = {}) {
   map._bmLayers = {};
   map._bmMode = getBasemapMode();
   if (control) map._bmCtl = new BasemapControl().addTo(map);
+  map.getContainer().dataset.basemap = "";
   applyBasemap(map);
   map.on("zoomend", () => applyBasemap(map));
   return map;
@@ -110,11 +111,19 @@ export function drawTrip(map, data, opts = {}) {
   if (stops.length > 1)
     L.polyline(stops.map((s) => [s.lat, s.lng]), { color: ORANGE, weight: 3, dashArray: "6 7", opacity: 0.95 }).addTo(g);
 
-  (data.checkins || []).filter(hasGeo).forEach((c) =>
-    L.circleMarker([c.lat, c.lng], { radius: 5, color: "#fff", weight: 2, fillColor: JADE, fillOpacity: 1 })
-      .bindTooltip(`On était ici · ${new Date(c.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`)
-      .addTo(g)
-  );
+  // Vrai trajet de chacun (positions prises automatiquement)
+  const byWho = {};
+  (data.checkins || []).filter(hasGeo).forEach((c) => (byWho[c.by || "?"] ||= []).push(c));
+  Object.entries(byWho).forEach(([who, list]) => {
+    const color = (TRAVELERS.find((t) => t.id === who) || {}).color || JADE;
+    list.sort((a, b) => a.at - b.at);
+    if (list.length > 1) L.polyline(list.map((c) => [c.lat, c.lng]), { color, weight: 2.5, opacity: 0.55 }).addTo(g);
+    list.forEach((c) =>
+      L.circleMarker([c.lat, c.lng], { radius: 3.5, color: "#fff", weight: 1.5, fillColor: color, fillOpacity: 1 })
+        .bindTooltip(new Date(c.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }))
+        .addTo(g)
+    );
+  });
 
   if (opts.items)
     opts.items.filter(hasGeo).forEach((it) =>
@@ -123,8 +132,16 @@ export function drawTrip(map, data, opts = {}) {
         .addTo(g)
     );
 
+  // Photos : à leur position GPS, sinon autour de leur étape
+  const stopPos = Object.fromEntries((data.stops || []).filter(hasGeo).map((s) => [s.id, s]));
   if (opts.photos)
-    (data.photos || []).filter((p) => hasGeo(p) && p.thumbUrl).forEach((p) =>
+    (data.photos || []).map((p, i) => {
+      if (hasGeo(p)) return p;
+      const s = stopPos[p.stopId];
+      if (!s) return null;
+      const a = i * 2.4, r = 0.004 + (i % 5) * 0.0015;
+      return { ...p, lat: s.lat + Math.sin(a) * r, lng: s.lng + Math.cos(a) * r };
+    }).filter((p) => p && p.thumbUrl).forEach((p) =>
       L.marker([p.lat, p.lng], {
         icon: L.divIcon({ className: "", html: `<img class="pin-photo" src="${esc(p.thumbUrl)}" alt="">`, iconSize: [38, 38], iconAnchor: [19, 19] }),
       }).on("click", () => opts.onPhoto?.(p)).addTo(g)
