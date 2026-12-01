@@ -632,3 +632,7 @@ a.chip svg { width: 14px; height: 14px; }
   background: rgba(15, 23, 42, .6); color: #FDE68A; }
 .fav-hint { margin: -4px 0 10px; }
 .wx-day:has(.wx:empty) { display: none; }
+
+/* Rien ne doit dépasser en largeur (sinon le téléphone élargit la page et « saute » pendant les glissements) */
+html, body { overflow-x: clip; }
+.view { overflow-x: clip; }

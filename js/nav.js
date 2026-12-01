@@ -45,4 +45,7 @@ export function updateNav(tab, { animate = true } = {}) {
   );
 }
 
-window.addEventListener("resize", debounce(() => current && updateNav(current, { animate: false }), 150));
+// Recalage si la largeur de la barre change (rotation, barre de défilement, police chargée…)
+const realign = debounce(() => current && updateNav(current, { animate: false }), 100);
+window.addEventListener("resize", realign);
+if ("ResizeObserver" in window) addEventListener("DOMContentLoaded", () => { const t = document.querySelector(".tabs"); if (t) new ResizeObserver(realign).observe(t); });

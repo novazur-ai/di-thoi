@@ -4,13 +4,17 @@ import { sectionHead } from "./parts.js";
 
 export const APP = {
   name: "DiThoi",
-  version: "0.3.1", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
+  version: "0.3.2", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
   // Même adresse que l'app : le manifeste et les fichiers sont publiés ensemble par GitHub Pages
   manifestUrl: new URL("../version.json", import.meta.url).href,
 };
 
 // Entrée la plus récente EN PREMIER
 export const CHANGELOG = [
+  {
+    version: "0.3.2", date: "2026-12-02", type: "mineur",
+    changes: ["Correctif : le glissement entre les onglets ne fait plus sauter l'écran (surtout Carte ⇄ Bible)"],
+  },
   {
     version: "0.3.1", date: "2026-12-02", type: "mineur",
     changes: ["Correctif : le bouton de mise à jour ne tourne plus en boucle, la nouvelle version s'installe bien"],

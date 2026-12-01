@@ -59,11 +59,12 @@ function renderView() {
   const isMap = t === "carte";
   $("mapView").hidden = !isMap;
   $("view").hidden = isMap;
-  if (slideDir) {
-    const el = isMap ? $("mapView") : $("view");
-    el.animate?.([{ transform: `translateX(${slideDir * 40}px)`, opacity: 0.4 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "ease-out" });
-    slideDir = 0;
+  // Glissement entre onglets : seule la page arrive en glissant (la carte s'affiche directement,
+  // l'animer en entier est lourd pour le téléphone). Le débordement est coupé en CSS (overflow-x: clip).
+  if (slideDir && !isMap && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    $("view").animate?.([{ transform: `translateX(${slideDir * 28}px)`, opacity: 0.5 }, { transform: "none", opacity: 1 }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
   }
+  slideDir = 0;
   if (isMap) return renderCarte(ctx);
 
   const view = $("view");
