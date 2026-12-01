@@ -6,6 +6,7 @@ import {
 } from "./utils.js";
 import { I, KIND_ICON, form, toast, confirmBox, lightbox } from "./ui.js";
 import { createMap, drawTrip, fitTrip, replay } from "./map.js";
+import { setSheet } from "./sheet.js";
 import { avatar, statusBadge, stopDates, nights, extLink, uploadBtn, photoGrid, empty, trav, addBtn } from "./parts.js";
 
 // =====================================================================
@@ -30,7 +31,7 @@ export function renderCarte(ctx) {
   const { d, s, ui, today } = ctx;
   if (!ctx.map) {
     ctx.map = createMap(document.getElementById("map"));
-    ctx.map.on("click", () => { if (ui.sheetOpen) { ui.sheetOpen = false; applySheet(); } });
+    ctx.map.on("click", () => { if (ui.sheet !== "peek") setSheet(ctx, "peek"); });
   }
   setTimeout(() => ctx.map.invalidateSize(), 50);
   const stops = sortStops(d.stops);
@@ -39,7 +40,7 @@ export function renderCarte(ctx) {
     today,
     photos: ui.showPhotos,
     items: sel ? d.items.filter((it) => it.date >= sel.arrive && it.date <= sel.depart) : null,
-    onStop: (st) => { ui.stopId = st.id; ui.sheetOpen = false; ctx.render(); focusOn(ctx, st); },
+    onStop: (st) => { ui.stopId = st.id; ctx.render(); setSheet(ctx, "half"); setTimeout(() => focusOn(ctx, st), 280); },
     onPhoto: (p) => openPhoto(ctx, p.id),
   });
   const key = stops.map((x) => `${x.id}${x.lat}${x.lng}`).join("|");
@@ -57,11 +58,11 @@ export function renderCarte(ctx) {
   body.innerHTML = sel ? stopDetail(ctx, sel) : stopList(ctx, stops);
   body.scrollTop = sel && ctx._lastSel !== sel.id ? 0 : top;
   ctx._lastSel = sel?.id;
-  applySheet();
-
-  function applySheet() {
-    document.getElementById("sheet").classList.toggle("open", !!ui.sheetOpen);
-  }
+  // En-tête du panneau (visible même replié)
+  const n = stops.length, nn = stops.reduce((a, x) => a + nights(x), 0);
+  document.getElementById("sheetPeek").innerHTML = sel
+    ? `<strong>${esc(sel.name)}</strong><small>${esc(stopDates(sel))}</small>`
+    : `<strong>Notre itinéraire</strong><small>${n} étape${n > 1 ? "s" : ""}${nn ? ` · ${nn} nuits` : ""}</small>`;
 }
 
 function countdownCard(ctx) {
@@ -102,7 +103,6 @@ function stopList(ctx, stops) {
   const { today } = ctx;
   const n = stops.reduce((a, x) => a + nights(x), 0);
   return `${todayCard(ctx)}
-    <div class="sheet-title"><h2>Notre itinéraire</h2><span>${stops.length} étape${stops.length > 1 ? "s" : ""}${n ? ` · ${n} nuits` : ""}</span></div>
     ${stops.length ? `<ol class="stops">${stops.map((x, i) => {
       const st = stopStatus(x, today);
       return `<li><button type="button" class="stop-row" data-act="stopOpen" data-id="${esc(x.id)}">
@@ -124,8 +124,7 @@ function stopDetail(ctx, x) {
   const days = [];
   if (isISO(x.arrive) && isISO(x.depart)) for (let k = x.arrive; k <= x.depart; k = addDays(k, 1)) days.push(k);
   const hotelGeo = hasGeo({ lat: x.hotelLat, lng: x.hotelLng }) ? { lat: x.hotelLat, lng: x.hotelLng } : null;
-  return `<button type="button" class="back" data-act="stopClose">${I.back} Itinéraire</button>
-    <div class="detail-head"><div><h2>${esc(x.name)}</h2><p class="muted">${esc(stopDates(x))}</p></div>${statusBadge(stopStatus(x, today))}</div>
+  return `<div class="detail-head"><button type="button" class="back" data-act="stopClose">${I.back} Itinéraire</button>${statusBadge(stopStatus(x, today))}</div>
     <div class="row wrap gap-s">
       ${extLink(mapsLink(x), `${I.map} Google Maps`, "btn btn-soft btn-sm")}
       <button type="button" class="btn btn-soft btn-sm" data-act="stopEdit" data-id="${esc(x.id)}">${I.edit} Modifier</button>
@@ -315,8 +314,8 @@ export function openPhoto(ctx, id) {
 export const tripActions = {
   stopOpen: (ctx, el) => {
     const x = ctx.d.stops.find((s) => s.id === el.dataset.id);
-    ctx.ui.stopId = x.id; ctx.ui.sheetOpen = false; ctx.render();
-    if (hasGeo(x)) setTimeout(() => focusOn(ctx, x), 260);
+    ctx.ui.stopId = x.id; ctx.render(); setSheet(ctx, "half");
+    if (hasGeo(x)) setTimeout(() => focusOn(ctx, x), 300);
   },
   stopClose: (ctx) => { ctx.ui.stopId = null; ctx.render(); fitTrip(ctx.map, ctx.d, fitPad()); },
   stopAdd: (ctx) => stopForm(ctx),
@@ -324,7 +323,7 @@ export const tripActions = {
   togglePhotos: (ctx) => { ctx.ui.showPhotos = !ctx.ui.showPhotos; ctx.render(); if (ctx.ui.showPhotos && !ctx.d.photos.some(hasGeo)) toast("Aucune photo avec position GPS pour l'instant."); },
   replay: (ctx) => {
     if (location.hash !== "#/carte") { ctx.go("#/carte"); return setTimeout(() => tripActions.replay(ctx), 400); }
-    ctx.ui.sheetOpen = false; ctx.ui.stopId = null; ctx.render();
+    ctx.ui.stopId = null; ctx.render(); setSheet(ctx, "peek");
     const stop = replay(ctx.map, ctx.d.stops, { pad: fitPad(), onEnd: () => fitTrip(ctx.map, ctx.d, fitPad()) });
     if (!stop) toast("Il faut au moins deux étapes placées sur la carte.");
   },

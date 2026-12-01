@@ -1,13 +1,11 @@
-// Page « Bible » : tout ce qu'il faut avoir sous la main au Vietnam
-// Informations vérifiées le 30/11/2026 (sources indiquées sous chaque bloc).
+// Page « Bible » : convertisseur, phrases + traducteur, nos liens, urgences.
+// Infos officielles vérifiées le 30/11/2026 sur diplomatie.gouv.fr (fiches Vietnam).
 import { TZ_HOME, TZ_TRIP } from "./config.js";
-import { esc, eur, fmtClock, safeUrl, mapsLink } from "./utils.js";
+import { esc, fmtClock, safeUrl, mapsLink } from "./utils.js";
 import { I, form, toast, confirmBox } from "./ui.js";
-import { sectionHead, addBtn, extLink, empty } from "./parts.js";
-
-const CHECKED = "vérifié le 30/11/2026";
-const SRC_CONTACTS = "https://www.diplomatie.gouv.fr/fr/information-par-pays/vietnam/conseils-aux-voyageurs-contacts-utiles";
-const SRC_CONSEILS = "https://www.diplomatie.gouv.fr/fr/conseils-aux-voyageurs/conseils-par-pays-destination/vietnam/";
+import { sectionHead, addBtn, extLink } from "./parts.js";
+import { updateRate } from "./views-money.js";
+import { speak, translate, listen, canListen, cloudReady } from "./voice.js";
 
 const EMERGENCY = [
   { n: "113", label: "Police", ic: "shield" },
@@ -21,20 +19,19 @@ const HEALTH = [
     { name: "SOS International Vietnam", addr: "51 Xuan Dieu, Tay Ho", phones: [["Urgences", "+84 24 39 34 05 55"], ["Standard", "+84 24 39 34 06 66"]] },
   ] },
   { city: "Hô Chi Minh-Ville", places: [
-    { name: "Hôpital franco-vietnamien", addr: "6 Nguyen Luong Bang, Phu My Hung, district 7", phones: [["Urgences 24h/24", "+84 28 5411 33 33"]] },
+    { name: "Hôpital franco-vietnamien", addr: "6 Nguyen Luong Bang, district 7", phones: [["Urgences 24h/24", "+84 28 5411 33 33"]] },
     { name: "Clinique International SOS", addr: "65 Nguyen Du, district 1", phones: [["Urgences 24h/24", "+84 28 3829 8520"], ["Standard", "+84 28 3829 8424"]] },
     { name: "Centre médical international (CMI)", addr: "30 Pham Ngoc Thach, district 3", phones: [["Standard", "+84 28 3827 23 67"]] },
   ] },
   { city: "Đà Nẵng", places: [
-    { name: "Family Medical Practice Da Nang", addr: "50-52 Nguyen Van Linh, Hai Chau", phones: [["Standard", "+84 511 3582 699"]],
-      warn: "Numéro tel qu'affiché par France Diplomatie, avec l'ancien indicatif 511 : il a probablement changé lors de la réforme des indicatifs vietnamiens. À vérifier avant le départ." },
+    { name: "Family Medical Practice", addr: "50-52 Nguyen Van Linh, Hai Chau", phones: [["Standard", "+84 511 3582 699"]], check: true },
   ] },
 ];
 
 const PHRASES = [
   ["Xin chào", "Bonjour"],
   ["Cảm ơn", "Merci"],
-  ["Xin lỗi", "Pardon, excusez-moi"],
+  ["Xin lỗi", "Pardon"],
   ["Bao nhiêu tiền?", "Combien ça coûte ?"],
   ["Đắt quá!", "C'est trop cher !"],
   ["Tính tiền", "L'addition"],
@@ -49,123 +46,159 @@ const LINK_CATS = [
   { value: "activites", label: "Activités" }, { value: "sante", label: "Santé" }, { value: "autre", label: "Autre" },
 ];
 
-const telHref = (p) => "tel:" + p.replace(/[^\d+]/g, "");
 const ICS = {
   shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/>',
   fire: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-8.5z"/>',
   cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  send: '<path d="M4 12l16-8-6 16-2-6z"/>',
 };
-const ic = (k) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${ICS[k]}</svg>`;
-const src = (url, label = "France Diplomatie") => `<p class="src">Source : <a href="${url}" target="_blank" rel="noopener">${label}</a> · ${CHECKED}</p>`;
-
+const ic = (k, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICS[k]}</svg>`;
+const telHref = (p) => "tel:" + p.replace(/[^\d+]/g, "");
 const fmtVnd = (n) => (Number.isFinite(n) ? Math.round(n).toLocaleString("fr-FR") : "");
 const parseNum = (s) => {
   const v = parseFloat(String(s).replace(/\s| /g, "").replace(",", "."));
   return Number.isFinite(v) ? v : NaN;
 };
 
+let rateChecked = false;
+
 export function renderBible(ctx) {
   const { s, d, ui } = ctx;
   const rate = +s.vndPerEur || 0;
+  // Taux mis à jour en silence (au plus une fois par session, s'il a plus de 12 h)
+  if (!rateChecked && (!rate || !s.rateDate || Date.now() - s.rateDate > 12 * 3600e3)) {
+    rateChecked = true;
+    updateRate(ctx, { silent: true });
+  }
   const conv = ui.conv || (ui.conv = { vnd: 100000 });
   const eurVal = rate && conv.vnd ? conv.vnd / rate : NaN;
   const links = [...(d.links || [])].sort((a, b) => (a.category || "").localeCompare(b.category || "") || (a.title || "").localeCompare(b.title || ""));
 
   return `<div class="page bible">
-    <div class="page-head"><div><span class="kicker">Tout sous la main</span><h1>La Bible</h1></div>
-      <a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a></div>
+    <div class="page-head"><h1>La Bible</h1><a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a></div>
 
-    <section class="card conv" id="conv">
-      ${sectionHead("Convertisseur express")}
-      ${rate ? `<div class="conv-row">
-          <label class="conv-f"><span>Dong</span><input inputmode="decimal" data-conv="vnd" value="${fmtVnd(conv.vnd)}" aria-label="Montant en dongs"><b>₫</b></label>
-          <span class="conv-eq">=</span>
-          <label class="conv-f"><span>Euro</span><input inputmode="decimal" data-conv="eur" value="${Number.isFinite(eurVal) ? eurVal.toFixed(2).replace(".", ",") : ""}" aria-label="Montant en euros"><b>€</b></label>
-        </div>
-        <div class="chips">${[10000, 20000, 50000, 100000, 200000, 500000].map((v) => `<button type="button" class="chip" data-act="convQuick" data-v="${v}">${(v / 1000).toLocaleString("fr-FR")} k</button>`).join("")}</div>
-        <p class="src">1 € = ${fmtVnd(rate)} ₫${s.rateDate ? ` · taux du ${esc(new Date(s.rateDate).toLocaleDateString("fr-FR"))}` : ""} · <button type="button" class="link" data-act="rateUpdate">Mettre à jour</button> · <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></p>`
-        : `<p class="muted small">Il faut d'abord récupérer le taux de change.</p><button type="button" class="btn btn-primary btn-sm" data-act="rateUpdate">Récupérer le taux du jour</button>`}
-    </section>
-
-    <section class="card">
-      ${sectionHead("Urgences au Vietnam")}
-      <div class="sos">${EMERGENCY.map((e) => `<a class="sos-t" href="tel:${e.n}">${ic(e.ic)}<strong>${e.n}</strong><small>${e.label}</small></a>`).join("")}</div>
-      <p class="small muted">En cas d'accident grave, France Diplomatie conseille de se placer sous la protection de la police (113), puis de contacter l'ambassade ou le consulat.</p>
-      ${src(SRC_CONTACTS)}
-    </section>
-
-    <section class="card">
-      ${sectionHead("Ambassade et consulat de France")}
-      <div class="contact"><div class="grow"><strong>Ambassade de France · Hanoï</strong><small>57 Trần Hưng Đạo, Hà Nội</small></div>
-        <div class="row gap-s"><a class="btn btn-soft btn-sm" href="tel:+842439445700">Appeler</a>${extLink(mapsLink({ name: "Ambassade de France, 57 Tran Hung Dao, Hanoi" }), "Plan", "btn btn-ghost btn-sm")}</div></div>
-      <div class="contact"><div class="grow"><strong>Consulat général · Hô Chi Minh-Ville</strong><small>27 Nguyễn Thị Minh Khai, district 1</small></div>
-        <div class="row gap-s"><a class="btn btn-soft btn-sm" href="tel:+842835206800">Appeler</a>${extLink(mapsLink({ name: "Consulat général de France, 27 Nguyen Thi Minh Khai, Ho Chi Minh" }), "Plan", "btn btn-ghost btn-sm")}</div></div>
-      <p class="small muted">Téléphones : +84 24 39 44 57 00 (ambassade) · +84 28 35 20 68 00 (consulat). France Diplomatie n'indique pas de numéro d'urgence de nuit sur ses pages.</p>
-      ${src(SRC_CONTACTS)}
-    </section>
-
-    <section class="card">
-      ${sectionHead("Santé : hôpitaux recommandés")}
-      ${HEALTH.map((c) => `<h3 class="h3">${esc(c.city)}</h3>${c.places.map((p) => `<div class="contact">
-        <div class="grow"><strong>${esc(p.name)}</strong><small>${esc(p.addr)}</small>
-          <div class="phones">${p.phones.map(([l, n]) => `<a href="${telHref(n)}">${esc(l)} · ${esc(n)}</a>`).join("")}</div>
-          ${p.warn ? `<p class="warn-txt">${esc(p.warn)}</p>` : ""}</div>
-        ${extLink(mapsLink({ name: `${p.name}, ${p.addr}, ${c.city}` }), "Plan", "btn btn-ghost btn-sm")}</div>`).join("")}`).join("")}
-      ${src(SRC_CONTACTS)}
-      <h3 class="h3">Vaccins</h3>
-      <p class="small">Aucun vaccin obligatoire. Recommandés : rappels DTP et ROR, hépatites A et B, typhoïde ; rage fortement conseillée selon le type de séjour, encéphalite japonaise pour les séjours en zone rurale. À voir avec un centre de vaccinations internationales bien avant le départ.</p>
-      ${src(SRC_CONSEILS, "France Diplomatie (conseils aux voyageurs)")}
-    </section>
-
-    <section class="card">
-      ${sectionHead("Formalités d'entrée (Français)")}
-      <ul class="facts">
-        <li>Séjour <b>sans visa jusqu'à 45 jours</b>, jours d'entrée et de sortie compris.</li>
-        <li>Passeport <b>valide au moins 6 mois</b> après la fin du séjour.</li>
-        <li>Au-delà de 45 jours : visa obligatoire (l'e-visa permet jusqu'à 90 jours).</li>
-      </ul>
-      <p class="warn-txt">La fiche officielle date de 2018 (contenu confirmé valide en juin 2024) : à revérifier quelques semaines avant le départ.</p>
-      <div class="row wrap gap-s">${extLink(SRC_CONSEILS, "Conseils aux voyageurs", "btn btn-soft btn-sm")}${extLink("https://fildariane.diplomatie.gouv.fr", "S'inscrire sur Fil d'Ariane", "btn btn-soft btn-sm")}</div>
-      ${src(SRC_CONSEILS)}
-    </section>
-
-    <section class="card">
-      ${sectionHead("Pratique")}
-      <dl class="kv">
-        <dt>Heure</dt><dd>Vietnam <b data-clock="${TZ_TRIP}">${fmtClock(TZ_TRIP)}</b> · France <b data-clock="${TZ_HOME}">${fmtClock(TZ_HOME)}</b></dd>
-        <dt>Monnaie</dt><dd>Dong vietnamien (₫, VND)</dd>
-        <dt>Électricité</dt><dd>220 V, 50 Hz · prises A, C et F les plus courantes</dd>
-      </dl>
-      <p class="src">Électricité : d'après plusieurs guides de voyage (source non officielle) · ${CHECKED}</p>
-    </section>
-
-    <section class="card">
-      ${sectionHead("Applis et liens utiles")}
-      <div class="apps">
-        ${extLink("https://www.grab.com/vn/", `<strong>Grab</strong><small>Taxis, motos, livraison</small>`, "app-t")}
-        ${extLink("https://maps.google.com", `<strong>Google Maps</strong><small>Itinéraires</small>`, "app-t")}
-        ${extLink("https://translate.google.com/?sl=fr&tl=vi", `<strong>Google Traduction</strong><small>Pensez au pack hors ligne</small>`, "app-t")}
-        ${extLink(SRC_CONSEILS, `<strong>Conseils aux voyageurs</strong><small>France Diplomatie</small>`, "app-t")}
+    <section class="card conv">
+      ${sectionHead("Convertisseur")}
+      <div class="conv-row">
+        <label class="conv-f"><span>Dong</span><input inputmode="decimal" data-conv="vnd" value="${fmtVnd(conv.vnd)}" aria-label="Montant en dongs" ${rate ? "" : "disabled"}><b>₫</b></label>
+        <span class="conv-eq">=</span>
+        <label class="conv-f"><span>Euro</span><input inputmode="decimal" data-conv="eur" value="${Number.isFinite(eurVal) ? eurVal.toFixed(2).replace(".", ",") : ""}" aria-label="Montant en euros" ${rate ? "" : "disabled"}><b>€</b></label>
       </div>
+      <div class="chips">${[50000, 100000, 200000].map((v) => `<button type="button" class="chip" data-act="convQuick" data-v="${v}">${(v / 1000).toLocaleString("fr-FR")} k₫</button>`).join("")}</div>
     </section>
 
     <section class="card">
       ${sectionHead("Phrases utiles")}
       <div class="phrases">${PHRASES.map(([vi, fr]) => `<button type="button" class="phrase" data-act="say" data-t="${esc(vi)}"><span class="grow"><strong lang="vi">${esc(vi)}</strong><small>${esc(fr)}</small></span>${I.play}</button>`).join("")}</div>
-      <p class="src">Appuyez pour écouter (selon les voix disponibles sur le téléphone).</p>
+    </section>
+
+    <section class="card tr-card">
+      ${sectionHead("Traducteur")}
+      <div id="trBox">${translatorHtml(ctx)}</div>
     </section>
 
     <section class="card">
       ${sectionHead("Nos liens et infos", addBtn("linkAdd"))}
       ${links.length ? links.map((x) => `<div class="mylink"><div class="grow">${safeUrl(x.url) ? extLink(x.url, esc(x.title), "link strong") : `<strong>${esc(x.title)}</strong>`}
-          <small>${esc((LINK_CATS.find((c) => c.value === x.category) || {}).label || "")}${x.note ? " · " + esc(x.note) : ""}</small></div>
+          ${x.note ? `<small>${esc(x.note)}</small>` : ""}</div>
           <button type="button" class="icon-btn sm" data-act="linkEdit" data-id="${esc(x.id)}" aria-label="Modifier">${I.edit}</button></div>`).join("")
-        : '<p class="muted small">Ajoutez vos propres liens et infos (réservations, contacts d\'hôtels, codes wifi…). Ils sont partagés entre vous deux.</p>'}
+        : '<p class="muted small">Aucun lien pour l\'instant.</p>'}
+    </section>
+
+    <section class="card">
+      ${sectionHead("Urgences au Vietnam")}
+      <div class="sos">${EMERGENCY.map((e) => `<a class="sos-t" href="tel:${e.n}">${ic(e.ic)}<strong>${e.n}</strong><small>${e.label}</small></a>`).join("")}</div>
+      <details class="more" ${ui.sosOpen ? "open" : ""} data-sos>
+        <summary>Ambassade, hôpitaux, formalités ${I.chev}</summary>
+
+        <h3 class="h3">Ambassade et consulat de France</h3>
+        <div class="contact"><div class="grow"><strong>Ambassade · Hanoï</strong><small>57 Trần Hưng Đạo</small></div>
+          <div class="row gap-s"><a class="btn btn-soft btn-sm" href="tel:+842439445700">Appeler</a>${extLink(mapsLink({ name: "Ambassade de France, 57 Tran Hung Dao, Hanoi" }), "Plan", "btn btn-ghost btn-sm")}</div></div>
+        <div class="contact"><div class="grow"><strong>Consulat · Hô Chi Minh-Ville</strong><small>27 Nguyễn Thị Minh Khai, district 1</small></div>
+          <div class="row gap-s"><a class="btn btn-soft btn-sm" href="tel:+842835206800">Appeler</a>${extLink(mapsLink({ name: "Consulat général de France, 27 Nguyen Thi Minh Khai, Ho Chi Minh" }), "Plan", "btn btn-ghost btn-sm")}</div></div>
+
+        <h3 class="h3">Hôpitaux</h3>
+        ${HEALTH.map((c) => `<p class="city">${esc(c.city)}</p>${c.places.map((p) => `<div class="contact">
+          <div class="grow"><strong>${esc(p.name)}</strong><small>${esc(p.addr)}</small>
+            <div class="phones">${p.phones.map(([l, n]) => `<a href="${telHref(n)}">${esc(l)} · ${esc(n)}</a>`).join("")}${p.check ? '<span class="tag-warn">n° à vérifier</span>' : ""}</div></div>
+          ${extLink(mapsLink({ name: `${p.name}, ${p.addr}, ${c.city}` }), "Plan", "btn btn-ghost btn-sm")}</div>`).join("")}`).join("")}
+
+        <h3 class="h3">Formalités</h3>
+        <ul class="facts">
+          <li>Sans visa jusqu'à <b>45 jours</b> (entrée et sortie comprises)</li>
+          <li>Passeport valide <b>6 mois</b> après le retour</li>
+          <li>Aucun vaccin obligatoire</li>
+        </ul>
+        <span class="tag-warn">à revérifier avant le départ</span>
+
+        <h3 class="h3">Pratique</h3>
+        <dl class="kv">
+          <dt>Heure</dt><dd>Vietnam <b data-clock="${TZ_TRIP}">${fmtClock(TZ_TRIP)}</b> · France <b data-clock="${TZ_HOME}">${fmtClock(TZ_HOME)}</b></dd>
+          <dt>Électricité</dt><dd>220 V · prises A, C, F</dd>
+        </dl>
+      </details>
     </section>
   </div>`;
 }
 
-// ---------- Saisie du convertisseur (mise à jour sans tout redessiner) ----------
+// ---------------------------------------------------------------------
+//  Traducteur : je parle français → vietnamien ; on me répond en vietnamien → français
+// ---------------------------------------------------------------------
+function translatorHtml(ctx) {
+  const tr = ctx.ui.tr || (ctx.ui.tr = { msgs: [], listening: null, interim: "", busy: false, typeLang: "fr" });
+  if (!cloudReady()) return `<p class="muted small">Le traducteur s'active avec la clé Google.</p>`;
+  const mic = canListen();
+  return `
+    ${tr.msgs.length ? `<div class="bubbles">${tr.msgs.map((m, i) => `<div class="bubble ${m.from === "fr" ? "me" : "them"}">
+        <strong lang="${m.from === "fr" ? "vi" : "fr"}">${esc(m.out)}</strong><small lang="${m.from}">${esc(m.src)}</small>
+        <button type="button" class="icon-btn sm" data-act="trReplay" data-i="${i}" aria-label="Réécouter">${I.play}</button></div>`).join("")}</div>
+        <button type="button" class="link tr-clear" data-act="trClear">Effacer la conversation</button>` : ""}
+    ${tr.listening ? `<div class="listening"><span class="pulse"></span><span class="interim">${esc(tr.interim || (tr.listening === "fr" ? "J'écoute…" : "Đang nghe…"))}</span>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="trStop">Terminé</button></div>` : ""}
+    ${tr.busy ? `<p class="muted small">Traduction…</p>` : ""}
+    ${mic ? `<div class="mics">
+        <button type="button" class="mic fr ${tr.listening === "fr" ? "on" : ""}" data-act="trListen" data-lang="fr">${ic("mic", 26)}<strong>Je parle</strong><small>français → vietnamien</small></button>
+        <button type="button" class="mic vi ${tr.listening === "vi" ? "on" : ""}" data-act="trListen" data-lang="vi">${ic("mic", 26)}<strong lang="vi">Tôi nói</strong><small>vietnamien → français</small></button>
+      </div>` : ""}
+    <form class="tr-type" data-trform>
+      <button type="button" class="lang-tg" data-act="trLang" aria-label="Changer la langue d'écriture">${tr.typeLang === "fr" ? "FR" : "VI"}</button>
+      <input type="text" name="q" placeholder="${tr.typeLang === "fr" ? "Écrire en français…" : "Viết bằng tiếng Việt…"}" aria-label="Texte à traduire" autocomplete="off">
+      <button type="submit" class="icon-btn" aria-label="Traduire">${ic("send", 20)}</button>
+    </form>`;
+}
+
+function paintTranslator(ctx) {
+  const box = document.getElementById("trBox");
+  if (!box) return;
+  box.innerHTML = translatorHtml(ctx);
+  const last = box.querySelector(".bubbles")?.lastElementChild;
+  if (last) last.parentNode.scrollTop = last.parentNode.scrollHeight;
+}
+
+async function doTranslate(ctx, text, from) {
+  const tr = ctx.ui.tr;
+  if (!text) return;
+  const to = from === "fr" ? "vi" : "fr";
+  tr.busy = true; paintTranslator(ctx);
+  try {
+    const out = await translate(text, from, to);
+    tr.msgs.push({ from, src: text, out });
+    tr.busy = false; paintTranslator(ctx);
+    speak(out, to === "vi" ? "vi-VN" : "fr-FR").catch(() => {});
+  } catch (e) {
+    tr.busy = false; paintTranslator(ctx);
+    toast("Traduction impossible : " + (e.message || e));
+  }
+}
+
+export function onTranslatorSubmit(ctx, formEl) {
+  const q = formEl.elements.q.value.trim();
+  formEl.elements.q.value = "";
+  doTranslate(ctx, q, ctx.ui.tr.typeLang);
+}
+
+// ---------- Convertisseur ----------
 export function onConvInput(ctx, el) {
   const rate = +ctx.s.vndPerEur || 0;
   if (!rate) return;
@@ -193,24 +226,44 @@ async function linkForm(ctx, x = {}) {
   if (x.id) ctx.store.update("links", x.id, r); else ctx.store.add("links", r);
 }
 
+let current = null;
 export const bibleActions = {
   convQuick: (ctx, el) => {
     const input = document.querySelector('[data-conv="vnd"]');
-    if (!input) return;
+    if (!input || input.disabled) return;
     input.value = fmtVnd(+el.dataset.v);
     onConvInput(ctx, input);
   },
-  say: (ctx, el) => {
-    if (!("speechSynthesis" in window)) return toast("La lecture vocale n'est pas disponible sur cet appareil.");
-    const u = new SpeechSynthesisUtterance(el.dataset.t);
-    u.lang = "vi-VN";
-    u.rate = 0.85;
-    const v = speechSynthesis.getVoices().find((x) => /^vi/i.test(x.lang));
-    if (v) u.voice = v;
-    else toast("Pas de voix vietnamienne installée : la prononciation peut être approximative.");
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
+  say: async (ctx, el) => {
+    try {
+      const how = await speak(el.dataset.t, "vi-VN");
+      if (how === "device-approx") toast("Pas de voix vietnamienne sur ce téléphone : prononciation approximative.");
+    } catch (e) { toast(e.message); }
   },
+  trListen: async (ctx, el) => {
+    const tr = ctx.ui.tr;
+    if (current) { current.stop(); return; }
+    const from = el.dataset.lang;
+    tr.listening = from; tr.interim = ""; paintTranslator(ctx);
+    try {
+      current = listen(from === "fr" ? "fr-FR" : "vi-VN", {
+        onInterim: (t) => { tr.interim = t; const sp = document.querySelector(".listening .interim"); if (sp) sp.textContent = t; },
+      });
+      const text = await current.promise;
+      current = null; tr.listening = null; paintTranslator(ctx);
+      if (text) doTranslate(ctx, text, from); else toast(from === "fr" ? "Je n'ai rien entendu." : "Không nghe thấy gì.");
+    } catch (e) {
+      current = null; tr.listening = null; paintTranslator(ctx);
+      toast(e.message);
+    }
+  },
+  trStop: () => current?.stop(),
+  trReplay: (ctx, el) => {
+    const m = ctx.ui.tr.msgs[+el.dataset.i];
+    if (m) speak(m.out, m.from === "fr" ? "vi-VN" : "fr-FR").catch((e) => toast(e.message));
+  },
+  trLang: (ctx) => { ctx.ui.tr.typeLang = ctx.ui.tr.typeLang === "fr" ? "vi" : "fr"; paintTranslator(ctx); },
+  trClear: (ctx) => { ctx.ui.tr.msgs = []; paintTranslator(ctx); },
   linkAdd: (ctx) => linkForm(ctx),
   linkEdit: (ctx, el) => linkForm(ctx, (ctx.d.links || []).find((x) => x.id === el.dataset.id)),
 };

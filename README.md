@@ -2,10 +2,11 @@
 
 Web app (installable sur le téléphone) pour Théo & Alessia :
 
-Navigation : **Programme · Carte · Bible** (barre en pilules, 3 animations au choix dans le Menu). Avant, Budget et Après sont dans le **Menu** (roue dentée).
+Navigation : **Agenda · Carte · Bible** (barre en pilules, 8 animations au choix dans le Menu). Avant, Budget et Après sont dans le **Menu** (roue dentée).
 
 - **Carte** (accueil) : les étapes reliées sur la carte, l'écran « Aujourd'hui » pendant le voyage, l'hôtel du soir avec « Y aller », les photos sur la carte, le replay animé. Fond « Auto » : aquarelle Stamen (Stadia Maps) vue de loin, satellite MapTiler dès le zoom 10 ; bouton pour forcer Aquarelle, Plan ou Satellite.
-- **Bible** : convertisseur €/₫, numéros d'urgence, ambassade et consulat, hôpitaux recommandés, formalités, infos pratiques, applis utiles, phrases en vietnamien (avec lecture audio) et vos propres liens.
+- **Bible** : convertisseur €/₫, phrases utiles avec voix vietnamienne, traducteur vocal FR ⇄ VI, vos liens, urgences (le reste — ambassade, hôpitaux, formalités — dans un volet dépliant).
+  La voix et le traducteur utilisent Google Cloud (Cloud Translation + Cloud Text-to-Speech) via la clé `GOOGLE_API_KEY` de `js/config.js`, limitée au site et à ces deux API. Sans clé, les phrases utilisent la voix du téléphone et le traducteur reste désactivé.
 - **Avant** : compte à rebours, heures France / Vietnam, trajets et vols, hébergements, formalités avec échéances, valise de chacun, boîte à idées, documents (confirmations).
 - **Programme** : un écran par jour (matin, déjeuner, après-midi, dîner, soir + heures précises), liens Google Maps, photos du jour, bouton « On est ici ».
 - **Budget** : dépenses en € ou en ₫ (conversion automatique), qui a payé, qui doit combien, bouton « Équilibrer ».

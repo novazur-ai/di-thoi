@@ -99,14 +99,14 @@ async function expForm(ctx, x = {}) {
   if (x.id) ctx.store.update("expenses", x.id, data); else ctx.store.add("expenses", data);
 }
 
-async function updateRate(ctx) {
+async function updateRate(ctx, { silent = false } = {}) {
   try {
     const j = await (await fetch("https://open.er-api.com/v6/latest/EUR")).json();
     if (j.result !== "success" || !j.rates?.VND) throw new Error();
     await ctx.store.saveSettings({ vndPerEur: j.rates.VND, rateDate: j.time_last_update_unix * 1000 });
-    toast(`Taux mis à jour : 1 € = ${Math.round(j.rates.VND).toLocaleString("fr-FR")} ₫`);
+    if (!silent) toast(`Taux mis à jour : 1 € = ${Math.round(j.rates.VND).toLocaleString("fr-FR")} ₫`);
   } catch {
-    toast("Mise à jour impossible : saisissez le taux dans Réglages.");
+    if (!silent) toast("Mise à jour impossible : saisissez le taux dans Réglages.");
   }
 }
 

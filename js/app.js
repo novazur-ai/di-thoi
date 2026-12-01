@@ -6,14 +6,15 @@ import { renderCarte, renderProgramme, afterProgramme, tripActions } from "./vie
 import { renderAvant, renderReglages, planActions, settingsActions } from "./views-plan.js";
 import { renderBudget, renderApres, renderFamille, moneyActions } from "./views-money.js";
 import { importPhotos } from "./photos.js";
-import { renderBible, bibleActions, onConvInput } from "./bible.js";
+import { renderBible, bibleActions, onConvInput, onTranslatorSubmit } from "./bible.js";
 import { updateNav } from "./nav.js";
+import { initSheet } from "./sheet.js";
 
 const $ = (id) => document.getElementById(id);
 const store = createStore();
 const ctx = {
   store,
-  ui: { showPhotos: false, sheetOpen: false, stopId: null },
+  ui: { showPhotos: false, sheet: "peek", stopId: null },
   get d() { return store.data; },
   get s() { return store.data.settings || {}; },
   get me() { return store.me; },
@@ -45,6 +46,15 @@ function render() {
   const view = $("view");
   const key = t + "/" + arg;
   const same = view.dataset.key === key;
+  // Ne pas redessiner pendant qu'on tape dans un champ de la page : on attend qu'il perde le focus
+  const a = document.activeElement;
+  if (same && a && view.contains(a) && a.matches("input, textarea")) {
+    if (!a.dataset.pendingRender) {
+      a.dataset.pendingRender = "1";
+      a.addEventListener("blur", () => { delete a.dataset.pendingRender; setTimeout(render, 0); }, { once: true });
+    }
+    return;
+  }
   const y = window.scrollY;
   view.innerHTML =
     t === "avant" ? renderAvant(ctx)
@@ -115,7 +125,6 @@ store.onChange(() => {
 window.addEventListener("hashchange", (e) => {
   if (route().tab === "famille") return showFamille();
   if (/#\/famille\//.test(e.oldURL)) return location.reload(); // on quitte la vue famille
-  if (route().tab !== "carte") ctx.ui.sheetOpen = false;
   render();
 });
 
@@ -130,6 +139,13 @@ document.addEventListener("click", (e) => {
   if (el.tagName !== "INPUT") e.preventDefault();
   fn(ctx, el);
 });
+
+document.addEventListener("submit", (e) => {
+  if (e.target.matches("[data-trform]")) { e.preventDefault(); onTranslatorSubmit(ctx, e.target); }
+});
+document.addEventListener("toggle", (e) => {
+  if (e.target.matches?.("details[data-sos]")) ctx.ui.sosOpen = e.target.open;
+}, true);
 
 document.addEventListener("input", (e) => {
   if (e.target.matches("[data-conv]")) onConvInput(ctx, e.target);
@@ -170,10 +186,7 @@ document.addEventListener("change", async (e) => {
   }
 });
 
-$("sheetHandle").addEventListener("click", () => {
-  ctx.ui.sheetOpen = !ctx.ui.sheetOpen;
-  $("sheet").classList.toggle("open", ctx.ui.sheetOpen);
-});
+initSheet(ctx);
 $("loginBtn").addEventListener("click", () =>
   store.signIn().catch((e) => ($("loginMsg").textContent = "Connexion impossible : " + (e.code || e.message)))
 );

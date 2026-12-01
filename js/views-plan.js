@@ -193,8 +193,8 @@ export function renderReglages(ctx) {
       <a class="menu-t" href="#/apres"><span class="tr-ic">${I.image}</span><strong>Après le voyage</strong><small>${ctx.d.photos.length} photos</small></a>
     </div>
     <section class="card">${sectionHead("Animation de la barre")}
-      <p class="small muted">Choisissez comment la pilule passe d'un onglet à l'autre (réglage propre à ce téléphone).</p>
-      <div class="col gap-s">${NAV_ANIMS.map((a) => `<button type="button" class="anim-opt ${a.id === anim ? "on" : ""}" data-act="navAnim" data-id="${a.id}"><strong>${esc(a.label)}</strong><small>${esc(a.hint)}</small></button>`).join("")}</div>
+      
+      <div class="col gap-s">${NAV_ANIMS.map((a) => `<button type="button" class="anim-opt ${a.id === anim ? "on" : ""}" data-act="navAnim" data-id="${a.id}"><strong>${esc(a.label)}${a.isNew ? ' <span class="new-tag">nouveau</span>' : ""}</strong><small>${esc(a.hint)}</small></button>`).join("")}</div>
     </section>
     ${store.mode === "demo" ? `<div class="card warn"><strong>Mode démo</strong><p class="small">Firebase n'est pas encore branché : les données d'exemple ne sont enregistrées que dans ce navigateur. Suivez le guide (README) pour passer en mode réel.</p>
       <div class="row wrap gap-s"><button type="button" class="btn btn-soft btn-sm" data-act="demoSwitch">Jouer le rôle de l'autre voyageur</button><button type="button" class="btn btn-ghost btn-sm danger" data-act="logout">Réinitialiser la démo</button></div></div>` : ""}
