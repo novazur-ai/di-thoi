@@ -6,6 +6,8 @@ import { trav, stopDates, extLink, uploadBtn, empty, sectionHead, addBtn, avatar
 import { itemForm } from "./views-trip.js";
 import { presenceHtml, partnerOf } from "./presence.js";
 import { versionSectionHtml, forceUpdate } from "./version.js";
+import { boardingPass, clocksHtml } from "./countdown.js";
+import { DEFAULT_MARGIN_INTL, DEFAULT_MARGIN_DOM, DEFAULT_TO_AIRPORT } from "./transit.js";
 
 const SEGMENTS = [
   { value: "approche", label: "Trajet vers l'aéroport" },
@@ -77,8 +79,7 @@ export function renderAvant(ctx) {
     <div class="page-head"><div><h1>Avant de partir</h1><p class="muted">${done} tâche${done > 1 ? "s" : ""} sur ${tasks.length} faites</p></div>
       <div class="ring" style="--p:${pct}"><span>${pct}%</span></div></div>
 
-    <div class="card countdown">${countdown}
-      <div class="clocks"><span>France <b data-clock="${TZ_HOME}">${fmtClock(TZ_HOME)}</b></span><span>Vietnam <b data-clock="${TZ_TRIP}">${fmtClock(TZ_TRIP)}</b></span></div></div>
+    ${days.length && today < days[0] ? boardingPass(ctx) : `<div class="card countdown">${countdown}${clocksHtml()}</div>`}
 
     <section class="card">${sectionHead("Trajets et vols", addBtn("trAdd"))}${trHtml}</section>
     <section class="card">${sectionHead("Hébergements")}${hotelHtml}</section>
@@ -90,7 +91,7 @@ export function renderAvant(ctx) {
       ${val.sort((a, b) => a.done - b.done).map(taskRow).join("")}
       ${addBtn("taskAdd", "Ajouter un objet", `data-list="valise-${vt}"`)}</section>
     <section class="card">${sectionHead("Des idées de génie", addBtn("ideaAdd"))}
-      ${ideas.length ? ideas.map((x) => `<div class="idea"><span class="tr-ic">${I.bulb}</span><div class="grow"><strong>${esc(x.title)}</strong>${x.note ? `<small>${esc(x.note)}</small>` : ""}${extLink(mapsLink(x), "Google Maps")}</div>
+      ${ideas.length ? ideas.map((x) => `<div class="idea"><span class="tr-ic">${I.bulb}</span><div class="grow"><strong>${esc(x.title)}</strong>${x.note ? `<small>${esc(x.note)}</small>` : ""}<span class="it-links">${extLink(mapsLink(x), "Google Maps")}${extLink(x.link, "Voir le lien")}</span></div>
         <div class="col gap-s"><button type="button" class="btn btn-soft btn-sm" data-act="ideaPlan" data-id="${esc(x.id)}">Planifier</button>
         <button type="button" class="icon-btn sm" data-act="ideaEdit" data-id="${esc(x.id)}" aria-label="Modifier">${I.edit}</button></div></div>`).join("")
         : '<p class="muted">Notez ici les envies pas encore placées dans un jour (un temple, un resto, une activité…). Un clic sur « Planifier » les range dans le programme.</p>'}</section>
@@ -114,7 +115,9 @@ async function trForm(ctx, x = {}) {
       { name: "arrTime", label: "Heure d'arrivée (heure locale)", type: "time", value: x.arrTime || "" },
       { name: "ref", label: "N° de vol ou de réservation", value: x.ref },
       { name: "notes", label: "Notes", type: "textarea", value: x.notes, placeholder: "Terminal, bagages, escale…" },
+      { name: "toAirportMin", label: "Trajet jusqu'à l'aéroport (min)", type: "number", value: x.toAirportMin ?? DEFAULT_TO_AIRPORT, showIf: { field: "kind", eq: "vol" }, help: "Sert à calculer l'heure de départ conseillée." },
       { name: "booked", label: "Réservé", type: "checkbox", value: x.booked },
+      { name: "checkedIn", label: "Enregistrement en ligne fait", type: "checkbox", value: x.checkedIn, showIf: { field: "kind", eq: "vol" } },
     ],
     deleteLabel: x.id ? "Supprimer" : "",
   });
@@ -138,19 +141,20 @@ async function taskForm(ctx, x = {}, list) {
   else ctx.store.add("tasks", { list, done: false, due: "", ...r });
 }
 
-async function ideaForm(ctx, x = {}) {
+export async function ideaForm(ctx, x = {}) {
   const r = await form({
     title: x.id ? "Modifier l'idée" : "Nouvelle idée",
     fields: [
       { name: "title", label: "Idée", required: true, value: x.title, placeholder: "ex. Cours de cuisine" },
       { name: "place", label: "Lieu (facultatif)", type: "place", value: { name: x.place, mapsUrl: x.mapsUrl, lat: x.lat, lng: x.lng, placeId: x.placeId } },
+      { name: "link", label: "Lien (Instagram, TikTok, site…)", type: "url", value: x.link, placeholder: "https://…" },
       { name: "note", label: "Note", type: "textarea", value: x.note },
     ],
     deleteLabel: x.id ? "Supprimer" : "",
   });
   if (!r) return;
   if (r.__delete) { ctx.store.remove("ideas", x.id); return; }
-  const data = { title: r.title, note: r.note, place: r.place.name, mapsUrl: r.place.mapsUrl, lat: r.place.lat, lng: r.place.lng, placeId: r.place.placeId };
+  const data = { title: r.title, note: r.note, link: r.link || "", place: r.place.name, mapsUrl: r.place.mapsUrl, lat: r.place.lat, lng: r.place.lng, placeId: r.place.placeId };
   if (x.id) ctx.store.update("ideas", x.id, data); else ctx.store.add("ideas", data);
 }
 
@@ -248,11 +252,13 @@ export const settingsActions = {
         { name: "endDate", label: "Retour", type: "date", value: s.endDate || "" },
         { name: "budgetTotal", label: "Budget prévu (€)", type: "number", value: s.budgetTotal ?? "" },
         { name: "vndPerEur", label: "Taux : 1 € = … ₫", type: "number", value: s.vndPerEur || "", help: "Se met à jour automatiquement depuis l'onglet Budget." },
+        { name: "marginIntl", label: "Marge avant un vol aller / retour (min)", type: "number", value: s.marginIntl ?? DEFAULT_MARGIN_INTL, help: "Temps que vous voulez avoir à l'aéroport avant le décollage. Vérifiez les consignes de la compagnie sur le billet." },
+        { name: "marginDomestic", label: "Marge avant un vol intérieur (min)", type: "number", value: s.marginDomestic ?? DEFAULT_MARGIN_DOM },
       ],
     });
     if (!r) return;
     if (r.startDate && r.endDate && r.endDate < r.startDate) return toast("Le retour doit être après le départ.");
-    ctx.store.saveSettings({ ...r, budgetTotal: r.budgetTotal || 0, vndPerEur: r.vndPerEur || 0 });
+    ctx.store.saveSettings({ ...r, budgetTotal: r.budgetTotal || 0, vndPerEur: r.vndPerEur || 0, marginIntl: r.marginIntl ?? DEFAULT_MARGIN_INTL, marginDomestic: r.marginDomestic ?? DEFAULT_MARGIN_DOM });
   },
   sharePublish: async (ctx) => {
     const token = ctx.s.share?.token || uid() + uid();

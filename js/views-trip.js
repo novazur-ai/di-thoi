@@ -10,6 +10,9 @@ import { presenceHtml } from "./presence.js";
 import { firstPlace } from "./places.js";
 import { setSheet } from "./sheet.js";
 import { avatar, statusBadge, stopDates, nights, extLink, uploadBtn, photoGrid, empty, trav, addBtn, grabBtn } from "./parts.js";
+import { countdownMini, clocksHtml } from "./countdown.js";
+import { canDrive } from "./driver.js";
+import { transitAlerts, adviceHtml } from "./transit.js";
 
 // =====================================================================
 //  CARTE
@@ -80,10 +83,7 @@ function countdownCard(ctx) {
   const days = daysOfTrip(s);
   if (!days.length)
     return `<a class="float-card" href="#/reglages"><span class="big">Dates</span><span>à fixer dans les réglages</span></a>`;
-  if (today < days[0]) {
-    const n = diffDays(today, days[0]);
-    return `<div class="float-card"><span class="big">J-${n}</span><span>Départ le ${esc(fmtShort(days[0]))}</span></div>`;
-  }
+  if (today < days[0]) return countdownMini(ctx);
   if (today > days[days.length - 1])
     return `<a class="float-card" href="#/apres"><span class="big">Terminé</span><span>Voir nos souvenirs</span></a>`;
   const st = stopForDate(d.stops, today);
@@ -101,13 +101,15 @@ function todayCard(ctx) {
   const hotelStop = st;
   return `<div class="today">
     <div class="today-k">Aujourd'hui · ${esc(fmtDayLong(today))}</div>
+    ${clocksHtml("on-dark mini")}
     ${next ? `<div class="today-next"><span>Prochain${next.slot === "heure" ? " · " + esc(next.time) : " · " + esc((SLOTS.find((x) => x.id === next.slot) || {}).label || "")}</span><strong>${esc(next.title)}</strong>
       <div class="row">${extLink(mapsLink(next), "Google Maps", "btn btn-white btn-sm")}${hasGeo(next) ? grabBtn(next, "btn btn-ghost-w btn-sm") : ""}<a class="btn btn-ghost-w btn-sm" href="#/programme/${today}">Planning du jour</a></div></div>`
       : `<div class="today-next"><strong>Rien de prévu, profitez !</strong><div class="row"><a class="btn btn-white btn-sm" href="#/programme/${today}">Planning du jour</a></div></div>`}
     ${hotelStop && (hotelStop.hotelName || hasGeo(hotelStop)) ? (() => {
       const hg = hasGeo({ lat: hotelStop.hotelLat, lng: hotelStop.hotelLng }) ? { lat: hotelStop.hotelLat, lng: hotelStop.hotelLng } : null;
       return `<div class="hotel-line">${I.home}<div class="grow"><small>Hôtel ce soir</small><strong>${esc(hotelStop.hotelName || hotelStop.name)}</strong></div>
-      <a class="link strong" href="${esc(directionsLink(hg || hotelStop))}" target="_blank" rel="noopener">Y aller</a>${hg ? grabBtn(hg, "link strong") : ""}</div>`;
+      <a class="link strong" href="${esc(directionsLink(hg || hotelStop))}" target="_blank" rel="noopener">Y aller</a>${hg ? grabBtn(hg, "link strong") : ""}</div>
+      ${canDrive(hotelStop) ? `<button type="button" class="btn btn-white btn-sm full drv-open" data-act="driver" data-col="stops" data-id="${esc(hotelStop.id)}">${I.car} Montrer au chauffeur</button>` : ""}`;
     })() : ""}
   </div>`;
 }
@@ -115,7 +117,7 @@ function todayCard(ctx) {
 function stopList(ctx, stops) {
   const { today } = ctx;
   const n = stops.reduce((a, x) => a + nights(x), 0);
-  return `${todayCard(ctx)}
+  return `${transitAlerts(ctx)}${todayCard(ctx)}
     ${stops.length ? `<ol class="stops">${stops.map((x, i) => {
       const st = stopStatus(x, today);
       return `<li><button type="button" class="stop-row" data-act="stopOpen" data-id="${esc(x.id)}">
@@ -141,6 +143,7 @@ function stopDetail(ctx, x) {
     <div class="card-line">${I.home}<div class="grow"><small>Hébergement</small><strong>${esc(x.hotelName || "À définir")}</strong></div>
       ${x.hotelName ? `<span class="status ${x.hotelBooked ? "st-done" : "st-warn"}">${x.hotelBooked ? "Réservé" : "À réserver"}</span>` : ""}
       ${x.hotelName || hotelGeo ? `<a class="link strong" target="_blank" rel="noopener" href="${esc(x.hotelMapsUrl || directionsLink(hotelGeo || { hotelName: x.hotelName + " " + x.name }))}">Y aller</a>` : ""}${hotelGeo ? grabBtn(hotelGeo, "link strong") : ""}</div>
+    ${canDrive(x) ? `<button type="button" class="btn btn-soft btn-sm full" data-act="driver" data-col="stops" data-id="${esc(x.id)}">${I.car} Montrer au chauffeur</button>` : ""}
     ${days.length ? `<h3 class="h3">Programme</h3><div class="day-links">${days.map((k) => {
       const its = d.items.filter((i) => i.date === k).sort((a, b) => slotTime(a).localeCompare(slotTime(b)));
       return `<a class="day-link" href="#/programme/${k}"><span class="dl-d">${esc(fmtShort(k))}</span><span class="grow">${its.length ? esc(its.map((i) => i.title).join(" · ")) : '<span class="muted">Rien de prévu</span>'}</span>${I.chev}</a>`;
@@ -172,7 +175,7 @@ export function renderProgramme(ctx, arg) {
 
   const itemCard = (it, timed) => `<div class="it ${timed ? "timed" : ""} ${it.done ? "done" : ""}">
       <input type="checkbox" class="chk" data-act="itemToggle" data-id="${esc(it.id)}" ${it.done ? "checked" : ""} aria-label="Fait">
-      <div class="grow"><strong>${esc(it.title)}</strong><span class="it-links">${extLink(mapsLink(it), "Google Maps")}${hasGeo(it) ? grabBtn(it) : ""}</span></div>
+      <div class="grow"><strong>${esc(it.title)}</strong><span class="it-links">${extLink(mapsLink(it), "Google Maps")}${hasGeo(it) ? grabBtn(it) : ""}${it.placeId ? `<button type="button" class="link" data-act="driver" data-col="items" data-id="${esc(it.id)}">Chauffeur</button>` : ""}</span></div>
       <button type="button" class="icon-btn sm" data-act="itemEdit" data-id="${esc(it.id)}" aria-label="Modifier">${I.edit}</button></div>`;
 
   return `<div class="page has-fab">
@@ -181,7 +184,7 @@ export function renderProgramme(ctx, arg) {
       <h1>${esc(st ? st.name : "Journée")}</h1>
     </div><div class="row gap-s">${presenceHtml(ctx, 28)}<a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a></div></div>
     <div class="pills" id="pills">${days.map((k, i) => `<a href="#/programme/${k}" class="pill ${k === day ? "active" : ""} ${k === today ? "is-today" : ""}" ${k === day ? 'aria-current="date"' : ""}>J${i + 1}<small>${esc(fmtShort(k))}</small></a>`).join("")}</div>
-    ${trs.map((t) => `<div class="tr-mini">${KIND_ICON[t.kind] || I.pin}<span class="grow"><strong>${esc(t.from)} → ${esc(t.to)}</strong>${t.time ? ` · ${esc(t.time)}` : ""}${t.ref ? ` · ${esc(t.ref)}` : ""}</span><span class="status ${t.booked ? "st-done" : "st-warn"}">${t.booked ? "Réservé" : "À réserver"}</span></div>`).join("")}
+    ${trs.map((t) => `<div class="tr-mini">${KIND_ICON[t.kind] || I.pin}<span class="grow"><strong>${esc(t.from)} → ${esc(t.to)}</strong>${t.time ? ` · ${esc(t.time)}` : ""}${t.ref ? ` · ${esc(t.ref)}` : ""}</span><span class="status ${t.booked ? "st-done" : "st-warn"}">${t.booked ? "Réservé" : "À réserver"}</span></div>${adviceHtml(t, ctx.s)}`).join("")}
     <div class="timeline">
       ${rows.map((r) => r.timed
         ? `<div class="tl-row"><span class="tl-t accent">${esc(r.timed.time || "")}</span>${itemCard(r.timed, true)}</div>`
@@ -217,7 +220,7 @@ async function stopForm(ctx, x = {}) {
       { name: "stop", label: "Ville ou lieu", type: "place", required: true, placeholder: "ex. Hội An", value: { name: x.name, mapsUrl: x.mapsUrl, lat: x.lat, lng: x.lng, placeId: x.placeId } },
       { name: "arrive", label: "Arrivée", type: "date", value: x.arrive || "" },
       { name: "depart", label: "Départ", type: "date", value: x.depart || "" },
-      { name: "hotel", label: "Hébergement", type: "place", placeholder: "Nom de l'hôtel", value: { name: x.hotelName, mapsUrl: x.hotelMapsUrl, lat: x.hotelLat, lng: x.hotelLng, placeId: x.hotelPlaceId } },
+      { name: "hotel", label: "Hébergement", type: "place", placeholder: "Nom de l'hôtel", value: { name: x.hotelName, mapsUrl: x.hotelMapsUrl, lat: x.hotelLat, lng: x.hotelLng, placeId: x.hotelPlaceId, address: x.hotelAddress } },
       { name: "hotelBooked", label: "Hébergement réservé", type: "checkbox", value: x.hotelBooked },
     ],
     deleteLabel: x.id ? "Supprimer l'étape" : "",
@@ -231,7 +234,8 @@ async function stopForm(ctx, x = {}) {
   const data = {
     name: r.stop.name, arrive: r.arrive, depart: r.depart,
     mapsUrl: r.stop.mapsUrl, lat: r.stop.lat, lng: r.stop.lng, placeId: r.stop.placeId,
-    hotelName: r.hotel.name, hotelMapsUrl: r.hotel.mapsUrl, hotelLat: r.hotel.lat, hotelLng: r.hotel.lng, hotelPlaceId: r.hotel.placeId, hotelBooked: r.hotelBooked,
+    hotelName: r.hotel.name, hotelMapsUrl: r.hotel.mapsUrl, hotelLat: r.hotel.lat, hotelLng: r.hotel.lng, hotelPlaceId: r.hotel.placeId, hotelAddress: r.hotel.address || "", hotelBooked: r.hotelBooked,
+    ...(r.hotel.placeId !== x.hotelPlaceId ? { hotelAddrVi: "" } : {}),
   };
   let id = x.id;
   if (id) ctx.store.update("stops", id, data);

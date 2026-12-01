@@ -4,12 +4,22 @@ import { sectionHead } from "./parts.js";
 
 export const APP = {
   name: "DiThoi",
-  version: "0.1.0", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
+  version: "0.2.0", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
   manifestUrl: "https://raw.githubusercontent.com/novazur-ai/di-thoi/main/version.json",
 };
 
 // Entrée la plus récente EN PREMIER
 export const CHANGELOG = [
+  {
+    version: "0.2.0", date: "2026-12-01", type: "fonctionnalité",
+    changes: [
+      "Compte à rebours en carte d'embarquement, avec chiffres qui basculent",
+      "Heure de France et du Vietnam côte à côte",
+      "Partager un lien depuis Instagram, TikTok ou Google Maps vers « Des idées de génie »",
+      "Carte « Montrer au chauffeur » : l'adresse en vietnamien, en grand, avec la voix",
+      "Jours de vol : heure de départ conseillée et rappel d'enregistrement en ligne",
+    ],
+  },
   {
     version: "0.1.0", date: "2026-12-01", type: "fonctionnalité",
     changes: [

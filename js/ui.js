@@ -116,7 +116,7 @@ export function form({ title, intro = "", fields = [], submitLabel = "Enregistre
             return;
           }
           const num = (k) => (f.elements[fd.name + k].value === "" ? null : +f.elements[fd.name + k].value);
-          out[fd.name] = { name: q, lat: num("_lat"), lng: num("_lng"), mapsUrl: f.elements[fd.name + "_url"].value, placeId: f.elements[fd.name + "_pid"].value };
+          out[fd.name] = { name: q, lat: num("_lat"), lng: num("_lng"), mapsUrl: f.elements[fd.name + "_url"].value, placeId: f.elements[fd.name + "_pid"].value, address: f.elements[fd.name + "_addr"].value };
           continue;
         }
         const el = f.elements[fd.name];
@@ -168,6 +168,7 @@ function fieldHtml(fd) {
         <input type="hidden" name="${fd.name}_lng" value="${hasGeo(p) ? p.lng : ""}">
         <input type="hidden" name="${fd.name}_url" value="${esc(p.mapsUrl || "")}">
         <input type="hidden" name="${fd.name}_pid" value="${esc(p.placeId || "")}">
+        <input type="hidden" name="${fd.name}_addr" value="${esc(p.address || "")}">
         <small class="place-status"></small>
       </div>`;
     }
@@ -189,7 +190,7 @@ function setupPlace(f, fd) {
   };
   const set = (p) => {
     H("_lat").value = p?.lat ?? ""; H("_lng").value = p?.lng ?? "";
-    H("_url").value = p?.mapsUrl || ""; H("_pid").value = p?.placeId || "";
+    H("_url").value = p?.mapsUrl || ""; H("_pid").value = p?.placeId || ""; H("_addr").value = p?.address || "";
     showStatus();
   };
   const close = () => { list.hidden = true; list.innerHTML = ""; q.setAttribute("aria-expanded", "false"); };

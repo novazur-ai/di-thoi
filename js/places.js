@@ -69,3 +69,11 @@ export async function firstPlace(q) {
   const list = await suggest(q, null);
   return list[0] ? list[0].resolve() : null;
 }
+
+// Nom et adresse d'un lieu Google en vietnamien (pour la carte « Montrer au chauffeur »)
+export async function placeInVietnamese(placeId) {
+  const lib = await loadPlaces();
+  const place = new lib.Place({ id: placeId, requestedLanguage: "vi" });
+  await place.fetchFields({ fields: ["displayName", "formattedAddress"] });
+  return { name: place.displayName || "", address: place.formattedAddress || "" };
+}

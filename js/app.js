@@ -12,6 +12,11 @@ import { initSheet } from "./sheet.js";
 import { initPresence } from "./presence.js";
 import { initGeo } from "./geo.js";
 import { initVersionCheck } from "./version.js";
+import { countdownActions } from "./countdown.js";
+import { driverActions } from "./driver.js";
+import { transitActions } from "./transit.js";
+import { takeShare, shareToIdea } from "./share.js";
+import { ideaForm } from "./views-plan.js";
 
 const $ = (id) => document.getElementById(id);
 const store = createStore();
@@ -25,7 +30,7 @@ const ctx = {
   render,
   go: (h) => { location.hash = h; },
 };
-const ACTIONS = { ...tripActions, ...planActions, ...settingsActions, ...moneyActions, ...bibleActions };
+const ACTIONS = { ...tripActions, ...planActions, ...settingsActions, ...moneyActions, ...bibleActions, ...countdownActions, ...driverActions, ...transitActions };
 const NAV_TABS = ["programme", "carte", "bible"];
 const TABS = [...NAV_TABS, "avant", "budget", "apres", "reglages", "historique"];
 
@@ -83,7 +88,7 @@ function render() {
 let slideDir = 0;
 (() => {
   let x0 = 0, y0 = 0, t0 = 0, ok = false;
-  const blocked = (el) => el.closest(".leaflet-container, #sheetHandle, input, textarea, select, dialog, .pills, .bubbles, .bm-pop");
+  const blocked = (el) => el.closest(".leaflet-container, #sheetHandle, input, textarea, select, dialog, .pills, .bubbles, .bm-pop, .ovl");
   document.addEventListener("touchstart", (e) => {
     const t = e.touches[0];
     ok = e.touches.length === 1 && !blocked(e.target) && NAV_TABS.includes(route().tab);
@@ -140,7 +145,10 @@ async function boot() {
       $("nav").hidden = false;
       if (store.mode === "demo") document.body.classList.add("is-demo");
       render();
-      if (!ctx._inited) { ctx._inited = true; initPresence(ctx); initGeo(ctx); initVersionCheck(); }
+      if (!ctx._inited) { ctx._inited = true; initPresence(ctx); initGeo(ctx); initVersionCheck();
+        const sh = takeShare();
+        if (sh) setTimeout(() => ideaForm(ctx, shareToIdea(sh)), 250);
+      }
       requestAnimationFrame(() => updateNav(NAV_TABS.includes(route().tab) ? route().tab : route().tab === "" ? "carte" : null, { animate: false }));
     });
   } catch (e) {
