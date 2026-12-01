@@ -13,6 +13,7 @@ import { avatar, statusBadge, stopDates, nights, extLink, uploadBtn, photoGrid, 
 import { countdownMini, clocksHtml } from "./countdown.js";
 import { canDrive } from "./driver.js";
 import { transitAlerts, adviceHtml } from "./transit.js";
+import { wxSlot } from "./weather.js";
 
 // =====================================================================
 //  CARTE
@@ -100,7 +101,7 @@ function todayCard(ctx) {
   const next = items.find((i) => slotTime(i) >= now) || items[0];
   const hotelStop = st;
   return `<div class="today">
-    <div class="today-k">Aujourd'hui · ${esc(fmtDayLong(today))}</div>
+    <div class="today-k"><span class="grow">Aujourd'hui · ${esc(fmtDayLong(today))}</span>${wxSlot(st, today)}</div>
     ${clocksHtml("on-dark mini")}
     ${next ? `<div class="today-next"><span>Prochain${next.slot === "heure" ? " · " + esc(next.time) : " · " + esc((SLOTS.find((x) => x.id === next.slot) || {}).label || "")}</span><strong>${esc(next.title)}</strong>
       <div class="row">${extLink(mapsLink(next), "Google Maps", "btn btn-white btn-sm")}${hasGeo(next) ? grabBtn(next, "btn btn-ghost-w btn-sm") : ""}<a class="btn btn-ghost-w btn-sm" href="#/programme/${today}">Planning du jour</a></div></div>`
@@ -146,7 +147,7 @@ function stopDetail(ctx, x) {
     ${canDrive(x) ? `<button type="button" class="btn btn-soft btn-sm full" data-act="driver" data-col="stops" data-id="${esc(x.id)}">${I.car} Montrer au chauffeur</button>` : ""}
     ${days.length ? `<h3 class="h3">Programme</h3><div class="day-links">${days.map((k) => {
       const its = d.items.filter((i) => i.date === k).sort((a, b) => slotTime(a).localeCompare(slotTime(b)));
-      return `<a class="day-link" href="#/programme/${k}"><span class="dl-d">${esc(fmtShort(k))}</span><span class="grow">${its.length ? esc(its.map((i) => i.title).join(" · ")) : '<span class="muted">Rien de prévu</span>'}</span>${I.chev}</a>`;
+      return `<a class="day-link" href="#/programme/${k}"><span class="dl-d">${esc(fmtShort(k))}${wxSlot(x, k)}</span><span class="grow">${its.length ? esc(its.map((i) => i.title).join(" · ")) : '<span class="muted">Rien de prévu</span>'}</span>${I.chev}</a>`;
     }).join("")}</div>` : ""}
     <div class="sec-head"><h3 class="h3">Photos · ${photos.length}</h3>${uploadBtn("photos", { stop: x.id, label: "+ Photos", cls: "btn btn-soft btn-sm" })}</div>
     ${photos.length ? photoGrid(photos, { limit: 9 }) : '<p class="muted">Pas encore de photo pour cette étape.</p>'}`;
@@ -184,6 +185,7 @@ export function renderProgramme(ctx, arg) {
       <h1>${esc(st ? st.name : "Journée")}</h1>
     </div><div class="row gap-s">${presenceHtml(ctx, 28)}<a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a></div></div>
     <div class="pills" id="pills">${days.map((k, i) => `<a href="#/programme/${k}" class="pill ${k === day ? "active" : ""} ${k === today ? "is-today" : ""}" ${k === day ? 'aria-current="date"' : ""}>J${i + 1}<small>${esc(fmtShort(k))}</small></a>`).join("")}</div>
+    ${st ? `<div class="wx-day">${wxSlot(st, day, "big")}</div>` : ""}
     ${trs.map((t) => `<div class="tr-mini">${KIND_ICON[t.kind] || I.pin}<span class="grow"><strong>${esc(t.from)} → ${esc(t.to)}</strong>${t.time ? ` · ${esc(t.time)}` : ""}${t.ref ? ` · ${esc(t.ref)}` : ""}</span><span class="status ${t.booked ? "st-done" : "st-warn"}">${t.booked ? "Réservé" : "À réserver"}</span></div>${adviceHtml(t, ctx.s)}`).join("")}
     <div class="timeline">
       ${rows.map((r) => r.timed
@@ -195,6 +197,7 @@ export function renderProgramme(ctx, arg) {
         <button type="button" class="btn btn-ghost btn-sm" data-act="itemAdd" data-date="${day}" data-slot="matin">${I.plus} Ajouter une activité</button></div></div>
     </div>
     <div class="sec-head"><h2>Photos du jour · ${photos.length}</h2>${uploadBtn("photos", { date: day, label: "+ Photos", cls: "btn btn-soft btn-sm" })}</div>
+    ${favHero(photos)}
     ${photos.length ? photoGrid(photos, { limit: 12 }) : '<p class="muted">Les photos prises ce jour-là se rangent ici automatiquement.</p>'}
     <div class="day-nav">
       ${idx > 0 ? `<a class="btn btn-ghost btn-sm" href="#/programme/${days[idx - 1]}">${I.back} Veille</a>` : "<span></span>"}
@@ -291,6 +294,20 @@ export function checkin(ctx) {
   );
 }
 
+// Photo du jour : chacun en choisit une par jour (elle servira au montage et au livre)
+const isFav = (ctx, p) => (p.favBy || []).includes(ctx.store.me.id);
+function toggleFav(ctx, p) {
+  const me = ctx.store.me.id, on = !isFav(ctx, p);
+  if (on) for (const o of ctx.d.photos) if (o.id !== p.id && o.date === p.date && (o.favBy || []).includes(me)) ctx.store.update("photos", o.id, { favBy: o.favBy.filter((x) => x !== me) });
+  ctx.store.update("photos", p.id, { favBy: on ? [...(p.favBy || []), me] : (p.favBy || []).filter((x) => x !== me) });
+}
+function favHero(photos) {
+  const favs = photos.filter((p) => p.favBy?.length);
+  if (!favs.length) return photos.length ? `<p class="muted small fav-hint">Touchez une photo puis ☆ pour choisir votre photo du jour.</p>` : "";
+  return `<div class="fav-hero n${Math.min(favs.length, 2)}">${favs.slice(0, 2).map((p) => `<button type="button" class="fav-ph" data-act="photoOpen" data-id="${esc(p.id)}" aria-label="Voir la photo du jour">
+      <img src="${esc(p.thumbUrl || p.url)}" alt="" decoding="async"><span class="fav-by">${p.favBy.map((id) => avatar(id, 24)).join("")}<b>★ Photo du jour</b></span></button>`).join("")}</div>`;
+}
+
 export function openPhoto(ctx, id) {
   const p = ctx.d.photos.find((x) => x.id === id);
   if (!p) return;
@@ -298,9 +315,18 @@ export function openPhoto(ctx, id) {
   const { close } = lightbox(`<img src="${esc(p.url || p.thumbUrl)}" alt="">
     <div class="lb-bar"><div>${avatar(p.by, 26)} <span>${esc(fmtFull(p.date))}${st ? " · " + esc(st.name) : ""}</span></div>
     <div class="row gap-s">
+      <button type="button" class="btn btn-sm ${isFav(ctx, p) ? "btn-primary" : "btn-white"}" data-lb="fav">${isFav(ctx, p) ? "★ Ma photo du jour" : "☆ Photo du jour"}</button>
       <a class="btn btn-white btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener">${I.dl} Original</a>
       <button type="button" class="btn btn-white btn-sm" data-lb="move">${I.edit} Étape</button>
       <button type="button" class="btn btn-danger btn-sm" data-lb="del">${I.trash}</button></div></div>`);
+  document.querySelector(".lightbox [data-lb=fav]").onclick = () => {
+    const on = !isFav(ctx, p);
+    toggleFav(ctx, p);
+    const b = document.querySelector(".lightbox [data-lb=fav]");
+    b.className = "btn btn-sm " + (on ? "btn-primary" : "btn-white");
+    b.textContent = on ? "★ Ma photo du jour" : "☆ Photo du jour";
+    if (on) toast("Photo du jour choisie ★");
+  };
   document.querySelector(".lightbox [data-lb=del]").onclick = async () => {
     close();
     if (!(await confirmBox("Supprimer cette photo pour vous deux ?"))) return;

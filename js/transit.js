@@ -46,7 +46,8 @@ export function transitAlerts(ctx) {
       <strong class="tz-route">${esc(t.from)} → ${esc(t.to)}</strong>
       ${li ? `<p class="tz-leave">${li.from} vers <b>${li.leave}</b>${li.prevDay ? " (la veille)" : ""} <small>· à l'aéroport à ${li.airport}</small></p>` : ""}
       <div class="row wrap gap-s">${checkinBtn(t)}
-        <a class="chip" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("aéroport " + t.from)}" target="_blank" rel="noopener">${I.map} Aéroport</a></div>
+        <a class="chip" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("aéroport " + t.from)}" target="_blank" rel="noopener">${I.map} Aéroport</a>
+        ${d.docs.length ? `<a class="chip" href="#/avant">${I.file} Billets</a>` : ""}</div>
     </div>`;
   };
   return todays.map((t) => card(t, "today")).join("") + tom.map((t) => card(t, "tomorrow")).join("");

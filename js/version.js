@@ -4,12 +4,21 @@ import { sectionHead } from "./parts.js";
 
 export const APP = {
   name: "DiThoi",
-  version: "0.2.1", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
+  version: "0.3.0", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
   manifestUrl: "https://raw.githubusercontent.com/novazur-ai/di-thoi/main/version.json",
 };
 
 // Entrée la plus récente EN PREMIER
 export const CHANGELOG = [
+  {
+    version: "0.3.0", date: "2026-12-02", type: "fonctionnalité",
+    changes: [
+      "Météo de chaque étape : prévisions à 16 jours, et moyennes des années passées avant",
+      "Documents copiés dans le téléphone pour s'ouvrir sans réseau",
+      "Photo du jour : chacun choisit sa préférée, mise en avant dans la journée",
+      "Lien famille mis à jour automatiquement une fois par jour",
+    ],
+  },
   {
     version: "0.2.1", date: "2026-12-02", type: "mineur",
     changes: [
@@ -54,7 +63,8 @@ async function applyUpdate(m) {
     for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
   }
   if ("caches" in window) {
-    for (const k of await caches.keys()) await caches.delete(k);
+    // On garde les documents hors ligne, tout le reste est vidé
+    for (const k of await caches.keys()) if (!k.startsWith("dithoi-docs")) await caches.delete(k);
   }
   const target = (m && m.url) || location.href.split(/[?#]/)[0];
   const hash = location.hash || "";

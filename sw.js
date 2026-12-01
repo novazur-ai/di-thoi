@@ -1,10 +1,10 @@
 // Service worker : garde l'app (et les fonds de carte déjà vus) disponibles sans réseau.
 // Les données du voyage, elles, sont mises en cache par Firestore.
-const VERSION = "di-thoi-v9";
+const VERSION = "di-thoi-v10";
 const SHELL = [
   "./", "./index.html", "./css/app.css", "./manifest.webmanifest",
   "./js/app.js", "./js/config.js", "./js/store.js", "./js/utils.js", "./js/ui.js", "./js/parts.js",
-  "./js/map.js", "./js/photos.js", "./js/views-trip.js", "./js/views-plan.js", "./js/views-money.js", "./js/bible.js", "./js/nav.js", "./js/sheet.js", "./js/voice.js", "./js/presence.js", "./js/geo.js", "./js/places.js", "./js/version.js", "./js/countdown.js", "./js/driver.js", "./js/transit.js", "./js/share.js", "./js/lifecycle.js",
+  "./js/map.js", "./js/photos.js", "./js/views-trip.js", "./js/views-plan.js", "./js/views-money.js", "./js/bible.js", "./js/nav.js", "./js/sheet.js", "./js/voice.js", "./js/presence.js", "./js/geo.js", "./js/places.js", "./js/version.js", "./js/countdown.js", "./js/driver.js", "./js/transit.js", "./js/share.js", "./js/lifecycle.js", "./js/weather.js", "./js/offline.js",
   "./icons/icon-192.png", "./icons/icon-512.png",
 ];
 const CDN = /^https:\/\/(unpkg\.com|cdn\.jsdelivr\.net|www\.gstatic\.com\/firebasejs|fonts\.(googleapis|gstatic)\.com)\//;
@@ -13,7 +13,7 @@ self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && !k.startsWith("dithoi-docs")).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", (e) => {
   const req = e.request;

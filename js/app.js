@@ -14,6 +14,10 @@ import { initGeo } from "./geo.js";
 import { initVersionCheck } from "./version.js";
 import { countdownActions, syncTicker } from "./countdown.js";
 import { every } from "./lifecycle.js";
+import { fillWeather } from "./weather.js";
+import { syncDocs, refreshOffline } from "./offline.js";
+import { autoFamily } from "./views-plan.js";
+const idle = (fn) => (window.requestIdleCallback || ((cb) => setTimeout(cb, 300)))(fn);
 import { driverActions } from "./driver.js";
 import { transitActions } from "./transit.js";
 import { takeShare, shareToIdea } from "./share.js";
@@ -43,7 +47,8 @@ const route = () => {
 // ---------------------------------------------------------------------
 function render() {
   renderView();
-  syncTicker(); // compte à rebours : minuterie seulement s'il est à l'écran
+  syncTicker();
+  idle(() => { fillWeather(); if (route().tab === "avant") syncDocs(ctx); }); // compte à rebours : minuterie seulement s'il est à l'écran
 }
 function renderView() {
   const { tab, arg } = route();
@@ -151,6 +156,9 @@ async function boot() {
       if (store.mode === "demo") document.body.classList.add("is-demo");
       render();
       if (!ctx._inited) { ctx._inited = true; initPresence(ctx); initGeo(ctx); initVersionCheck();
+        idle(() => autoFamily(ctx));
+        refreshOffline(ctx.d.docs).then(() => route().tab === "avant" && render());
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) idle(() => autoFamily(ctx)); });
         const sh = takeShare();
         if (sh) setTimeout(() => ideaForm(ctx, shareToIdea(sh)), 250);
       }

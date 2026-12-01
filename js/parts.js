@@ -41,6 +41,7 @@ export function photoGrid(photos, { limit = 0, cls = "grid-photos" } = {}) {
     .map(
       (p, i) => `<button type="button" class="ph" data-act="photoOpen" data-id="${esc(p.id)}" aria-label="Voir la photo">
         ${safeUrl(p.thumbUrl) ? `<img loading="lazy" src="${esc(safeUrl(p.thumbUrl))}" alt="">` : ""}
+        ${p.favBy?.length ? `<span class="ph-star" aria-label="Photo du jour">★</span>` : ""}
         ${more && i === shown.length - 1 ? `<span class="ph-more">+${more}</span>` : ""}</button>`
     )
     .join("")}</div>`;

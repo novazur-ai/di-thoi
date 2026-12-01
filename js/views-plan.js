@@ -6,6 +6,8 @@ import { trav, stopDates, extLink, uploadBtn, empty, sectionHead, addBtn, avatar
 import { itemForm } from "./views-trip.js";
 import { presenceHtml, partnerOf } from "./presence.js";
 import { versionSectionHtml, forceUpdate } from "./version.js";
+import { docState, openDoc } from "./offline.js";
+import { stopSummaryHtml } from "./weather.js";
 import { boardingPass, clocksHtml } from "./countdown.js";
 import { DEFAULT_MARGIN_INTL, DEFAULT_MARGIN_DOM, DEFAULT_TO_AIRPORT } from "./transit.js";
 
@@ -85,6 +87,7 @@ export function renderAvant(ctx) {
     <section class="card">${sectionHead("Hébergements")}${hotelHtml}</section>
     <section class="card">${sectionHead("Formalités", addBtn("taskAdd", "Ajouter", 'data-list="formalites"'))}
       ${form1.map(taskRow).join("") || '<p class="muted">Rien pour l\'instant.</p>'}</section>
+    ${d.stops.length ? `<section class="card">${sectionHead("Météo sur place")}${stopSummaryHtml(sortStops(d.stops))}</section>` : ""}
     <section class="card">${sectionHead("Valise", `<div class="seg">${TRAVELERS.map((t) => `<button type="button" class="${t.id === vt ? "on" : ""}" data-act="valiseTab" data-id="${t.id}">${esc(t.name)}</button>`).join("")}</div>`)}
       <div class="bar"><div style="width:${val.length ? (valDone / val.length) * 100 : 0}%"></div></div>
       <p class="muted small">${valDone} objet${valDone > 1 ? "s" : ""} sur ${val.length}</p>
@@ -96,8 +99,8 @@ export function renderAvant(ctx) {
         <button type="button" class="icon-btn sm" data-act="ideaEdit" data-id="${esc(x.id)}" aria-label="Modifier">${I.edit}</button></div></div>`).join("")
         : '<p class="muted">Notez ici les envies pas encore placées dans un jour (un temple, un resto, une activité…). Un clic sur « Planifier » les range dans le programme.</p>'}</section>
     <section class="card">${sectionHead("Documents", uploadBtn("docs", { label: "+ Ajouter", cls: "btn btn-soft btn-sm", accept: "application/pdf,image/*" }))}
-      <p class="muted small">Confirmations de vols, d'hôtels, billets… Visibles uniquement par vous deux. Évitez d'y mettre des scans de passeport.</p>
-      ${docs.map((x) => `<div class="doc">${I.file}<div class="grow">${extLink(x.url, esc(x.name), "link strong")}<small>${avatar(x.by, 18)} ${esc(new Date(x.createdAt || 0).toLocaleDateString("fr-FR"))}${x.size ? " · " + Math.max(1, Math.round(x.size / 1024)) + " Ko" : ""}</small></div>
+      <p class="muted small">Confirmations de vols, d'hôtels, billets… Visibles uniquement par vous deux, et copiés dans le téléphone pour s'ouvrir sans réseau. Évitez d'y mettre des scans de passeport.</p>
+      ${docs.map((x) => `<div class="doc" id="doc-${esc(x.id)}">${I.file}<div class="grow"><button type="button" class="link strong doc-open" data-act="docOpen" data-id="${esc(x.id)}">${esc(x.name)}</button><small>${avatar(x.by, 18)} ${esc(new Date(x.createdAt || 0).toLocaleDateString("fr-FR"))}${x.size ? " · " + Math.max(1, Math.round(x.size / 1024)) + " Ko" : ""}${docBadge(x)}</small></div>
         <button type="button" class="icon-btn sm" data-act="docDel" data-id="${esc(x.id)}" aria-label="Supprimer">${I.trash}</button></div>`).join("")}</section>
   </div>`;
 }
@@ -173,6 +176,7 @@ export const planActions = {
     const r = await itemForm(ctx, {}, { title: x.title, place: x.place, mapsUrl: x.mapsUrl, lat: x.lat, lng: x.lng, placeId: x.placeId, date: days[0] || "", slot: "matin" });
     if (r) { ctx.store.remove("ideas", x.id); toast("Idée ajoutée au programme."); }
   },
+  docOpen: (ctx, el) => { const x = ctx.d.docs.find((t) => t.id === el.dataset.id); if (x) openDoc(x); },
   docDel: async (ctx, el) => {
     const x = ctx.d.docs.find((t) => t.id === el.dataset.id);
     if (!(await confirmBox(`Supprimer « ${x.name} » ?`))) return;
@@ -207,7 +211,7 @@ export function renderReglages(ctx) {
       <dt>Budget prévu</dt><dd>${s.budgetTotal ? eur(s.budgetTotal) : "—"}</dd>
       <dt>Taux de change</dt><dd>${s.vndPerEur ? `1 € = ${Math.round(s.vndPerEur).toLocaleString("fr-FR")} ₫` : "—"}</dd></dl></section>
     <section class="card">${sectionHead("Lien famille")}
-      <p class="small muted">Un lien en lecture seule (carte, étapes, programme, photos) à envoyer à vos proches. Le budget, les documents et les checklists ne sont jamais partagés. Le lien montre l'état au moment où vous le mettez à jour.</p>
+      <p class="small muted">Un lien en lecture seule (carte, étapes, programme, photos) à envoyer à vos proches. Le budget, les documents et les checklists ne sont jamais partagés. Il se met à jour automatiquement une fois par jour, dès que l'un de vous ouvre l'app (et à la demande avec le bouton).</p>
       ${share.enabled
         ? `<div class="share-box"><input type="text" readonly value="${esc(link)}" aria-label="Lien famille"><button type="button" class="btn btn-primary btn-sm" data-act="shareCopy">${I.link} Copier</button></div>
            <p class="small muted">Dernière mise à jour : ${share.updatedAt ? esc(new Date(share.updatedAt).toLocaleString("fr-FR")) : "—"}</p>
@@ -220,7 +224,7 @@ export function renderReglages(ctx) {
       <p>${me ? `${avatar(me.id, 26)} Connecté en tant que <strong>${esc(me.name)}</strong>${me.email ? ` (${esc(me.email)})` : ""}` : ""}</p>
       ${store.mode === "firebase" ? `<button type="button" class="btn btn-ghost btn-sm danger" data-act="logout">Se déconnecter</button>` : ""}</section>
     ${versionSectionHtml()}
-    <p class="credits small muted">Fonds de carte © Stadia Maps, © Stamen Design, © MapTiler, © OpenStreetMap · Recherche de lieux : Google, Nominatim (OpenStreetMap) · Taux : <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a> · Image du trajet : Natural Earth.</p>
+    <p class="credits small muted">Fonds de carte © Stadia Maps, © Stamen Design, © MapTiler, © OpenStreetMap · Recherche de lieux : Google, Nominatim (OpenStreetMap) · Taux : <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a> · Image du trajet : Natural Earth · Météo : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC-BY 4.0).</p>
   </div>`;
 }
 
@@ -235,6 +239,19 @@ export function publicSnapshot(ctx) {
     checkins: d.checkins.map((x) => pick(x, ["lat", "lng", "at", "by"])),
     updatedAt: Date.now(),
   };
+}
+
+const docBadge = (x) => ({ ok: ` · <span class="off ok">${I.check} hors ligne</span>`, ko: ` · <span class="off ko">en ligne seulement</span>`, wait: ` · <span class="off">copie…</span>` })[docState(x)];
+
+// Lien famille : republié automatiquement une fois par jour (au premier lancement de la journée)
+export async function autoFamily(ctx) {
+  const sh = ctx.s.share;
+  if (!sh?.enabled || !sh.token || !navigator.onLine) return;
+  if (sh.updatedAt && new Date(sh.updatedAt).toDateString() === new Date().toDateString()) return;
+  try {
+    await ctx.store.publishPublic(sh.token, publicSnapshot(ctx));
+    await ctx.store.saveSettings({ share: { ...sh, updatedAt: Date.now() } });
+  } catch {}
 }
 
 export const settingsActions = {
