@@ -12,7 +12,8 @@ import { initSheet } from "./sheet.js";
 import { initPresence } from "./presence.js";
 import { initGeo } from "./geo.js";
 import { initVersionCheck } from "./version.js";
-import { countdownActions } from "./countdown.js";
+import { countdownActions, syncTicker } from "./countdown.js";
+import { every } from "./lifecycle.js";
 import { driverActions } from "./driver.js";
 import { transitActions } from "./transit.js";
 import { takeShare, shareToIdea } from "./share.js";
@@ -41,6 +42,10 @@ const route = () => {
 
 // ---------------------------------------------------------------------
 function render() {
+  renderView();
+  syncTicker(); // compte à rebours : minuterie seulement s'il est à l'écran
+}
+function renderView() {
   const { tab, arg } = route();
   if (tab === "famille" || !store.me) return;
   const t = TABS.includes(tab) ? tab : "carte";
@@ -236,9 +241,10 @@ $("loginBtn").addEventListener("click", () =>
 $("loginOut").addEventListener("click", () => store.signOut());
 
 // Horloges France / Vietnam et changement de jour
-setInterval(() => document.querySelectorAll("[data-clock]").forEach((el) => (el.textContent = fmtClock(el.dataset.clock))), 20000);
+// (calées sur le changement de minute, en pause quand l'app est cachée)
+every(60000, () => document.querySelectorAll("[data-clock]").forEach((el) => (el.textContent = fmtClock(el.dataset.clock))), { align: 60000, runOnShow: true });
 let lastDay = todayISO();
-setInterval(() => { if (todayISO() !== lastDay && !document.querySelector("dialog[open]")) { lastDay = todayISO(); render(); } }, 60000);
+every(60000, () => { if (todayISO() !== lastDay && !document.querySelector("dialog[open]")) { lastDay = todayISO(); render(); } }, { runOnShow: true });
 
 document.fonts?.ready.then(() => window.dispatchEvent(new Event("resize")));
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js").catch(() => {});

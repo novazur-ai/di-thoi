@@ -2,6 +2,7 @@
 import { TRAVELERS, TZ_HOME, TZ_TRIP } from "./config.js";
 import { esc, daysOfTrip, fmtShort, fmtClock, diffDays } from "./utils.js";
 import { I } from "./ui.js";
+import { every } from "./lifecycle.js";
 
 // Heure locale (date + heure dans un fuseau) → horodatage
 export function zonedEpoch(date, time, tz) {
@@ -94,12 +95,13 @@ export function overlay(html, cls = "") {
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-modal", "true");
   el.innerHTML = `<button type="button" class="ovl-x icon-btn" data-ovl-close aria-label="Fermer">${I.x}</button><div class="ovl-in">${html}</div>`;
-  const close = () => { el.remove(); removeEventListener("keydown", onKey); removeEventListener("hashchange", close); };
+  const close = () => { el.remove(); syncTicker(); removeEventListener("keydown", onKey); removeEventListener("hashchange", close); };
   const onKey = (e) => { if (e.key === "Escape") close(); };
   addEventListener("keydown", onKey);
   addEventListener("hashchange", close);
   el.addEventListener("click", (e) => { if (e.target.closest("[data-ovl-close]")) close(); });
   document.body.appendChild(el);
+  syncTicker();
   return { el, close };
 }
 
@@ -127,6 +129,12 @@ function tick() {
     el.textContent = `${pad2(p.h)}:${pad2(p.m)}:${pad2(p.s)}`;
   });
 }
-setInterval(() => { if (document.visibilityState === "visible") tick(); }, 1000);
+// La minuterie ne tourne que si un compte à rebours est affiché (et l'app visible)
+let stopTick = null;
+export function syncTicker() {
+  const need = !!document.querySelector("[data-cd], [data-cdmini]");
+  if (need && !stopTick) stopTick = every(1000, tick, { runOnShow: true });
+  else if (!need && stopTick) { stopTick(); stopTick = null; }
+}
 
 export const countdownActions = { cdOpen: (ctx) => openCountdown(ctx) };

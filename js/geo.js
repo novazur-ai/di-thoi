@@ -3,6 +3,7 @@
 // seulement si on a bougé d'au moins 250 m ou si la dernière date de plus d'une heure.
 import { daysOfTrip, addDays, haversineKm, stopForDate } from "./utils.js";
 import { form } from "./ui.js";
+import { every } from "./lifecycle.js";
 
 const ASKED = "dithoi-geo-asked";
 const EVERY = 10 * 60 * 1000;
@@ -39,7 +40,7 @@ function start(ctx) {
   if (started) return;
   started = true;
   snap(ctx);
-  setInterval(() => document.visibilityState === "visible" && snap(ctx), EVERY);
+  every(EVERY, () => snap(ctx));
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && snap(ctx));
 }
 

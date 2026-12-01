@@ -1,5 +1,6 @@
 // Barre de navigation en pilules : Planning · Carte · Bible
 // La pilule colorée (« indicateur ») passe d'un onglet à l'autre avec l'animation « élastique ».
+import { debounce } from "./lifecycle.js";
 let current = null;
 const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -44,4 +45,4 @@ export function updateNav(tab, { animate = true } = {}) {
   );
 }
 
-window.addEventListener("resize", () => current && updateNav(current, { animate: false }));
+window.addEventListener("resize", debounce(() => current && updateNav(current, { animate: false }), 150));

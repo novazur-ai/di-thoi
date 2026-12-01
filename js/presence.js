@@ -4,6 +4,7 @@ import { TRAVELERS } from "./config.js";
 import { esc } from "./utils.js";
 import { toast } from "./ui.js";
 import { avatar } from "./parts.js";
+import { every } from "./lifecycle.js";
 
 const ONLINE_MS = 3 * 60 * 1000;
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.5 1.1 4.3 2.4.8-1.3 2.2-2.4 4.3-2.4 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>';
@@ -40,7 +41,7 @@ export function initPresence(ctx) {
   const store = ctx.store;
   const beat = () => { if (document.visibilityState === "visible") store.setPresence(true); };
   beat();
-  setInterval(beat, 60 * 1000);
+  every(60 * 1000, beat);
   document.addEventListener("visibilitychange", () => store.setPresence(document.visibilityState === "visible"));
   window.addEventListener("pagehide", () => store.setPresence(false));
 
@@ -53,6 +54,6 @@ export function initPresence(ctx) {
     wasOnline = on;
   };
   store.onChange(check);
-  setInterval(check, 30 * 1000);
+  every(30 * 1000, check, { runOnShow: true });
   check();
 }

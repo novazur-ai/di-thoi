@@ -590,3 +590,8 @@ a.chip svg { width: 14px; height: 14px; }
 .tz-route { font-size: 19px; }
 .tz-leave { margin: 0; font-size: 14px; } .tz-leave small { display: inline; color: inherit; opacity: .85; }
 .transit:not(.tomorrow) .chip { background: rgba(255,255,255,.18); border-color: transparent; color: #fff; }
+
+/* Accessibilité et batterie : animations réduites si le téléphone le demande */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

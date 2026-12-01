@@ -4,12 +4,20 @@ import { sectionHead } from "./parts.js";
 
 export const APP = {
   name: "DiThoi",
-  version: "0.2.0", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
+  version: "0.2.1", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
   manifestUrl: "https://raw.githubusercontent.com/novazur-ai/di-thoi/main/version.json",
 };
 
 // Entrée la plus récente EN PREMIER
 export const CHANGELOG = [
+  {
+    version: "0.2.1", date: "2026-12-02", type: "mineur",
+    changes: [
+      "App plus économe en batterie : plus rien ne tourne quand elle est en arrière-plan",
+      "Ouverture un peu plus rapide",
+      "Animations réduites si le téléphone le demande (réglage d'accessibilité)",
+    ],
+  },
   {
     version: "0.2.0", date: "2026-12-01", type: "fonctionnalité",
     changes: [
@@ -87,9 +95,16 @@ export async function forceUpdate(onError) {
   }
 }
 
-export function initVersionCheck() {
+// Au plus une vérification toutes les 15 min, lancée après le premier affichage
+let lastCheck = 0;
+function checkThrottled() {
+  if (Date.now() - lastCheck < 15 * 60 * 1000) return;
+  lastCheck = Date.now();
   checkForUpdate();
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate(); });
+}
+export function initVersionCheck() {
+  (window.requestIdleCallback || ((cb) => setTimeout(cb, 1500)))(checkThrottled);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkThrottled(); });
 }
 
 const TYPE_LABEL = { "fonctionnalité": "Fonctionnalité", "mineur": "Correctif", "global": "Version majeure" };

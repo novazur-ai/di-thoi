@@ -1,5 +1,6 @@
 // Panneau du bas de la carte : 3 positions (replié, moitié, plein écran)
 // On le tire par la poignée, ou on touche la poignée pour passer à la position suivante.
+import { debounce } from "./lifecycle.js";
 const $ = (id) => document.getElementById(id);
 const desk = () => innerWidth >= 900;
 
@@ -63,6 +64,6 @@ export function initSheet(ctx) {
   };
   handle.addEventListener("pointerup", end);
   handle.addEventListener("pointercancel", end);
-  window.addEventListener("resize", () => setSheet(ctx, ctx.ui.sheet || "peek", { animate: false }));
+  window.addEventListener("resize", debounce(() => setSheet(ctx, ctx.ui.sheet || "peek", { animate: false }), 150));
   setSheet(ctx, ctx.ui.sheet || "peek", { animate: false });
 }
