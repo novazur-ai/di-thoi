@@ -1,6 +1,6 @@
 // Service worker : garde l'app (et les fonds de carte déjà vus) disponibles sans réseau.
 // Les données du voyage, elles, sont mises en cache par Firestore.
-const VERSION = "di-thoi-v10";
+const VERSION = "di-thoi-v11";
 const SHELL = [
   "./", "./index.html", "./css/app.css", "./manifest.webmanifest",
   "./js/app.js", "./js/config.js", "./js/store.js", "./js/utils.js", "./js/ui.js", "./js/parts.js",
@@ -10,7 +10,7 @@ const SHELL = [
 const CDN = /^https:\/\/(unpkg\.com|cdn\.jsdelivr\.net|www\.gstatic\.com\/firebasejs|fonts\.(googleapis|gstatic)\.com)\//;
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && !k.startsWith("dithoi-docs")).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -24,7 +24,8 @@ self.addEventListener("fetch", (e) => {
   // Fichiers de l'app : réseau d'abord (pour avoir les mises à jour), cache si hors ligne
   if (same) {
     e.respondWith(
-      fetch(req).then((r) => { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); return r; })
+      // « no-cache » : on redemande toujours au serveur s'il y a du neuf (réponse légère si rien n'a changé)
+      fetch(new Request(req.url, { cache: "no-cache", credentials: "same-origin" })).then((r) => { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); return r; })
         .catch(() => caches.match(req).then((r) => r || caches.match("./index.html")))
     );
     return;

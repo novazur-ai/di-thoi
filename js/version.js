@@ -4,12 +4,17 @@ import { sectionHead } from "./parts.js";
 
 export const APP = {
   name: "DiThoi",
-  version: "0.3.0", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
-  manifestUrl: "https://raw.githubusercontent.com/novazur-ai/di-thoi/main/version.json",
+  version: "0.3.1", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
+  // Même adresse que l'app : le manifeste et les fichiers sont publiés ensemble par GitHub Pages
+  manifestUrl: new URL("../version.json", import.meta.url).href,
 };
 
 // Entrée la plus récente EN PREMIER
 export const CHANGELOG = [
+  {
+    version: "0.3.1", date: "2026-12-02", type: "mineur",
+    changes: ["Correctif : le bouton de mise à jour ne tourne plus en boucle, la nouvelle version s'installe bien"],
+  },
   {
     version: "0.3.0", date: "2026-12-02", type: "fonctionnalité",
     changes: [
@@ -59,6 +64,16 @@ async function fetchManifest() {
 }
 
 async function applyUpdate(m) {
+  // Anti-boucle : on note la version visée ; si après rechargement elle n'est toujours pas là, on n'insiste pas
+  try { sessionStorage.setItem("dithoi-upd", (m && m.version) || ""); } catch {}
+  // L'app est faite de plusieurs fichiers : on force le téléchargement de chacun, sinon le téléphone
+  // peut resservir l'ancienne copie gardée en mémoire (jusqu'à 10 min sur GitHub Pages)
+  const files = new Set([location.href.split(/[?#]/)[0], new URL("../version.json", import.meta.url).href]);
+  for (const e of performance.getEntriesByType("resource")) {
+    const u = e.name.split(/[?#]/)[0];
+    if (u.startsWith(location.origin) && /\.(js|css|html|webmanifest|json)$/.test(u)) files.add(u);
+  }
+  await Promise.all([...files].map((u) => fetch(u, { cache: "reload" }).catch(() => {})));
   if ("serviceWorker" in navigator) {
     for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
   }
@@ -90,7 +105,10 @@ function showUpdateButton(m) {
 export async function checkForUpdate() {
   try {
     const m = await fetchManifest();
-    if (m.version && m.version !== APP.version) showUpdateButton(m);
+    if (!m.version || m.version === APP.version) { try { sessionStorage.removeItem("dithoi-upd"); } catch {} return; }
+    let tried = ""; try { tried = sessionStorage.getItem("dithoi-upd") || ""; } catch {}
+    if (tried === m.version) return; // déjà tenté pendant cette session : publication pas encore terminée
+    showUpdateButton(m);
   } catch (e) { /* hors ligne ou dépôt injoignable : on ne bloque pas l'app */ }
 }
 
