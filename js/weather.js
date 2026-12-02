@@ -111,3 +111,11 @@ export function stopSummaryHtml(stops) {
   return `<div class="wx-stops">${list.map((s) => `<div class="wx-stop"><span class="grow"><strong>${esc(s.name)}</strong></span>${wxSlot(s, s.arrive, "small")}</div>`).join("")}</div>
     <p class="muted small">Météo : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC-BY 4.0). Avant J-16, ce sont des moyennes, pas des prévisions.</p>`;
 }
+
+// Lecture immédiate depuis le cache (sans réseau), pour le résumé du soir
+export function cachedDay(lat, lng, date) {
+  const c = load(), f = c["f" + k(lat, lng)]?.days?.[date];
+  if (f) return { ic: wmo(f.code)[1], max: f.max, min: f.min };
+  const n = c["n" + k(lat, lng)]?.days?.[date.slice(5)];
+  return n ? { ic: n.wet >= 50 ? "🌦️" : "☀️", max: n.max, min: n.min } : null;
+}

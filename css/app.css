@@ -636,3 +636,16 @@ a.chip svg { width: 14px; height: 14px; }
 /* Rien ne doit dépasser en largeur (sinon le téléphone élargit la page et « saute » pendant les glissements) */
 html, body { overflow-x: clip; }
 .view { overflow-x: clip; }
+
+/* ===== Lot 3 : notifications, résumé du soir ===== */
+.notif-kinds { display: flex; flex-direction: column; margin-top: 10px; }
+.nk { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line2); cursor: pointer; }
+.nk input { width: 20px; height: 20px; accent-color: var(--jade); flex-shrink: 0; }
+.nk small { font-size: 12px; }
+.recap-wrap { border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); background: var(--ink); margin: 6px 0 14px; }
+.recap-cv { display: block; width: 100%; height: auto; aspect-ratio: 1080 / 1350; }
+.recap-btns { margin-bottom: 10px; }
+.recap-link { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; padding: 14px; border-radius: 16px; text-decoration: none; color: #fff;
+  background: linear-gradient(135deg, var(--ink) 0%, #134E4A 100%); }
+.recap-link svg { width: 22px; height: 22px; flex-shrink: 0; }
+.recap-link small { color: #CBD5E1; }

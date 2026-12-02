@@ -15,6 +15,8 @@ import { initVersionCheck } from "./version.js";
 import { countdownActions, syncTicker } from "./countdown.js";
 import { every } from "./lifecycle.js";
 import { fillWeather } from "./weather.js";
+import { renderResume, afterResume, recapActions } from "./recap.js";
+import { notifActions, refreshPush } from "./notify.js";
 import { syncDocs, refreshOffline } from "./offline.js";
 import { autoFamily } from "./views-plan.js";
 const idle = (fn) => (window.requestIdleCallback || ((cb) => setTimeout(cb, 300)))(fn);
@@ -35,9 +37,9 @@ const ctx = {
   render,
   go: (h) => { location.hash = h; },
 };
-const ACTIONS = { ...tripActions, ...planActions, ...settingsActions, ...moneyActions, ...bibleActions, ...countdownActions, ...driverActions, ...transitActions };
+const ACTIONS = { ...tripActions, ...planActions, ...settingsActions, ...moneyActions, ...bibleActions, ...countdownActions, ...driverActions, ...transitActions, ...recapActions, ...notifActions };
 const NAV_TABS = ["programme", "carte", "bible"];
-const TABS = [...NAV_TABS, "avant", "budget", "apres", "reglages", "historique"];
+const TABS = [...NAV_TABS, "avant", "budget", "apres", "reglages", "historique", "resume"];
 
 const route = () => {
   const [tab = "carte", arg = ""] = location.hash.replace(/^#\/?/, "").split("/");
@@ -87,10 +89,12 @@ function renderView() {
     : t === "apres" ? renderApres(ctx)
     : t === "bible" ? renderBible(ctx)
     : t === "historique" ? renderHistorique(ctx)
+    : t === "resume" ? renderResume(ctx, arg)
     : renderReglages(ctx);
   view.dataset.key = key;
   window.scrollTo(0, same ? y : 0);
   if (t === "programme") afterProgramme();
+  if (t === "resume") afterResume(ctx);
 }
 
 // ---------------------------------------------------------------------
@@ -157,7 +161,7 @@ async function boot() {
       if (store.mode === "demo") document.body.classList.add("is-demo");
       render();
       if (!ctx._inited) { ctx._inited = true; initPresence(ctx); initGeo(ctx); initVersionCheck();
-        idle(() => autoFamily(ctx));
+        idle(() => { autoFamily(ctx); refreshPush(ctx); });
         refreshOffline(ctx.d.docs).then(() => route().tab === "avant" && render());
         document.addEventListener("visibilitychange", () => { if (!document.hidden) idle(() => autoFamily(ctx)); });
         const sh = takeShare();

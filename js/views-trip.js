@@ -110,6 +110,7 @@ function todayCard(ctx) {
       const hg = hasGeo({ lat: hotelStop.hotelLat, lng: hotelStop.hotelLng }) ? { lat: hotelStop.hotelLat, lng: hotelStop.hotelLng } : null;
       return `<div class="hotel-line">${I.home}<div class="grow"><small>Hôtel ce soir</small><strong>${esc(hotelStop.hotelName || hotelStop.name)}</strong></div>
       <a class="link strong" href="${esc(directionsLink(hg || hotelStop))}" target="_blank" rel="noopener">Y aller</a>${hg ? grabBtn(hg, "link strong") : ""}</div>
+      ${new Date().getHours() >= 19 ? `<a class="btn btn-soft btn-sm full" href="#/resume/${today}">🌙 Résumé du jour</a>` : ""}
       ${canDrive(hotelStop) ? `<button type="button" class="btn btn-white btn-sm full drv-open" data-act="driver" data-col="stops" data-id="${esc(hotelStop.id)}">${I.car} Montrer au chauffeur</button>` : ""}`;
     })() : ""}
   </div>`;
@@ -199,6 +200,7 @@ export function renderProgramme(ctx, arg) {
     <div class="sec-head"><h2>Photos du jour · ${photos.length}</h2>${uploadBtn("photos", { date: day, label: "+ Photos", cls: "btn btn-soft btn-sm" })}</div>
     ${favHero(photos)}
     ${photos.length ? photoGrid(photos, { limit: 12 }) : '<p class="muted">Les photos prises ce jour-là se rangent ici automatiquement.</p>'}
+    ${day <= today ? `<a class="recap-link" href="#/resume/${day}">${I.image || I.cal}<span class="grow"><strong>Résumé de la journée</strong><small>Une image à garder ou à envoyer à la famille</small></span>${I.chev}</a>` : ""}
     <div class="day-nav">
       ${idx > 0 ? `<a class="btn btn-ghost btn-sm" href="#/programme/${days[idx - 1]}">${I.back} Veille</a>` : "<span></span>"}
       ${idx < days.length - 1 ? `<a class="btn btn-ghost btn-sm" href="#/programme/${days[idx + 1]}">Lendemain ${I.chev}</a>` : "<span></span>"}

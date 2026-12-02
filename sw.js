@@ -1,10 +1,10 @@
 // Service worker : garde l'app (et les fonds de carte déjà vus) disponibles sans réseau.
 // Les données du voyage, elles, sont mises en cache par Firestore.
-const VERSION = "di-thoi-v12";
+const VERSION = "di-thoi-v13";
 const SHELL = [
   "./", "./index.html", "./css/app.css", "./manifest.webmanifest",
   "./js/app.js", "./js/config.js", "./js/store.js", "./js/utils.js", "./js/ui.js", "./js/parts.js",
-  "./js/map.js", "./js/photos.js", "./js/views-trip.js", "./js/views-plan.js", "./js/views-money.js", "./js/bible.js", "./js/nav.js", "./js/sheet.js", "./js/voice.js", "./js/presence.js", "./js/geo.js", "./js/places.js", "./js/version.js", "./js/countdown.js", "./js/driver.js", "./js/transit.js", "./js/share.js", "./js/lifecycle.js", "./js/weather.js", "./js/offline.js",
+  "./js/map.js", "./js/photos.js", "./js/views-trip.js", "./js/views-plan.js", "./js/views-money.js", "./js/bible.js", "./js/nav.js", "./js/sheet.js", "./js/voice.js", "./js/presence.js", "./js/geo.js", "./js/places.js", "./js/version.js", "./js/countdown.js", "./js/driver.js", "./js/transit.js", "./js/share.js", "./js/lifecycle.js", "./js/weather.js", "./js/offline.js", "./js/notify.js", "./js/recap.js",
   "./icons/icon-192.png", "./icons/icon-512.png",
 ];
 const CDN = /^https:\/\/(unpkg\.com|cdn\.jsdelivr\.net|www\.gstatic\.com\/firebasejs|fonts\.(googleapis|gstatic)\.com)\//;
@@ -37,4 +37,24 @@ self.addEventListener("fetch", (e) => {
       return r;
     }))
   );
+});
+
+// Notifications (envoyées par la tâche planifiée Firebase) : affichage et ouverture au bon endroit
+self.addEventListener("push", (e) => {
+  let p = {};
+  try { p = e.data ? e.data.json() : {}; } catch { p = { data: { body: e.data && e.data.text() } }; }
+  const d = p.data || p.notification || {};
+  e.waitUntil(self.registration.showNotification(d.title || "Đi Thôi !", {
+    body: d.body || "", icon: "./icons/icon-192.png", badge: "./icons/icon-192.png",
+    tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || "./" },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
+    const c = cs.find((x) => x.url.startsWith(self.registration.scope));
+    if (c) { c.navigate(url).catch(() => {}); return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });

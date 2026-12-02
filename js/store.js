@@ -66,6 +66,7 @@ class FirebaseStore extends BaseStore {
     ]);
     this.A = A; this.F = F; this.S = S;
     const app = appM.initializeApp(FIREBASE_CONFIG);
+    this.app = app; this.base = base;
     this.auth = A.getAuth(app);
     A.useDeviceLanguage(this.auth);
     try {
@@ -142,6 +143,23 @@ class FirebaseStore extends BaseStore {
     this._maybeLog(c, data);
     return id;
   }
+  // Abonne ce téléphone aux notifications et enregistre son jeton (un document par téléphone)
+  async pushToken(vapidKey, reg) {
+    const M = await import(this.base + "firebase-messaging.js");
+    if (!(await M.isSupported())) throw new Error("Notifications non prises en charge par ce navigateur");
+    const token = await M.getToken(M.getMessaging(this.app), { vapidKey, serviceWorkerRegistration: reg });
+    if (!token) throw new Error("Jeton indisponible");
+    const id = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 40);
+    await this.F.setDoc(this.F.doc(this.col("pushTokens"), id), { token, who: this.me.id, at: Date.now(), ua: navigator.userAgent.slice(0, 120) });
+    localStorage.setItem("dithoi-push-id", id);
+    return id;
+  }
+  async pushOff() {
+    const id = localStorage.getItem("dithoi-push-id");
+    if (id) await this.F.deleteDoc(this.F.doc(this.col("pushTokens"), id)).catch(() => {});
+    localStorage.removeItem("dithoi-push-id");
+  }
+
   setPresence(online) {
     if (!this.me) return;
     this.F.setDoc(this.F.doc(this.col("presence"), this.me.id), { online, at: Date.now() }).catch(() => {});
@@ -228,6 +246,8 @@ class DemoStore extends BaseStore {
     this._maybeLog(c, data);
     return id;
   }
+  async pushToken() { throw new Error("Indisponible en mode démo"); }
+  async pushOff() {}
   setPresence(online) {
     if (!this.me) return;
     const list = (this.data.presence ||= []);

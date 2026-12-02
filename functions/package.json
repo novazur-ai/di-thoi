@@ -1,0 +1,11 @@
+{
+  "name": "di-thoi-functions",
+  "description": "Notifications de Đi Thôi ! (une tâche planifiée toutes les 10 minutes)",
+  "private": true,
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  }
+}

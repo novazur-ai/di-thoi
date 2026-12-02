@@ -47,3 +47,6 @@ export const TZ_TRIP = "Asia/Ho_Chi_Minh";
 
 // Versions des bibliothèques chargées depuis les CDN (testées avec ces versions)
 export const FIREBASE_VERSION = "13.2.0";
+
+// Notifications : clé publique « Web Push » (Firebase → Paramètres du projet → Cloud Messaging → Certificats Web Push)
+export const FCM_VAPID_KEY = "";

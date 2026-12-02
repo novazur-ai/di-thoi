@@ -8,6 +8,7 @@ import { presenceHtml, partnerOf } from "./presence.js";
 import { versionSectionHtml, forceUpdate } from "./version.js";
 import { docState, openDoc } from "./offline.js";
 import { stopSummaryHtml } from "./weather.js";
+import { notifSectionHtml } from "./notify.js";
 import { boardingPass, clocksHtml } from "./countdown.js";
 import { DEFAULT_MARGIN_INTL, DEFAULT_MARGIN_DOM, DEFAULT_TO_AIRPORT } from "./transit.js";
 
@@ -223,6 +224,7 @@ export function renderReglages(ctx) {
     <section class="card">${sectionHead("Compte")}
       <p>${me ? `${avatar(me.id, 26)} Connecté en tant que <strong>${esc(me.name)}</strong>${me.email ? ` (${esc(me.email)})` : ""}` : ""}</p>
       ${store.mode === "firebase" ? `<button type="button" class="btn btn-ghost btn-sm danger" data-act="logout">Se déconnecter</button>` : ""}</section>
+    ${notifSectionHtml(ctx)}
     ${versionSectionHtml()}
     <p class="credits small muted">Fonds de carte © Stadia Maps, © Stamen Design, © MapTiler, © OpenStreetMap · Recherche de lieux : Google, Nominatim (OpenStreetMap) · Taux : <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a> · Image du trajet : Natural Earth · Météo : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC-BY 4.0).</p>
   </div>`;
