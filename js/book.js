@@ -8,7 +8,23 @@ import { cachedDay } from "./weather.js";
 const W = 1488, H = 2105;               // A4 portrait à 180 ppp
 const PT_W = 595.28, PT_H = 841.89;     // A4 en points PDF
 const INK = "#0F172A", JADE = "#0B6E5F", ORANGE = "#EA580C", CREAM = "#FBF7F0", MUTED = "#64748B";
-const F = (w, px) => `${w} ${px}px "Plus Jakarta Sans", system-ui, sans-serif`;
+const F = (w, px) => `${w} ${px}px "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif`;
+
+// Police du livre : Bricolage Grotesque (licence OFL), hébergée avec l'app et chargée seulement à la création du PDF
+const RANGES = {
+  latin: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+  "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF",
+  vietnamese: "U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB",
+};
+let fontsReady = null;
+function loadBookFont() {
+  if (!("FontFace" in window)) return Promise.resolve();
+  return (fontsReady ??= Promise.all([600, 700, 800].flatMap((w) => Object.entries(RANGES).map(([sub, range]) => {
+    const f = new FontFace("Bricolage Grotesque", `url(${new URL(`../fonts/bricolage-grotesque-${sub}-${w}-normal.woff2`, import.meta.url).href}) format("woff2")`, { weight: String(w), unicodeRange: range, display: "swap" });
+    document.fonts.add(f);
+    return f.load().catch(() => null);
+  }))));
+}
 
 // ---------- PDF minimal : une image JPEG pleine page par page ----------
 function makePdf(pages) {
@@ -88,7 +104,7 @@ async function pageCover(g, ctx, hero) {
   const s = ctx.s;
   g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 24;
   g.fillStyle = "#FDBA74"; g.font = F(800, 40); g.fillText("ĐI THÔI !", 110, 200);
-  g.fillStyle = "#fff"; g.font = F(800, 160); g.fillText(s.title || "Vietnam 2027", 104, 370);
+  g.fillStyle = "#fff"; g.font = F(800, 168); g.letterSpacing = "-4px"; g.fillText(s.title || "Vietnam 2027", 100, 370); g.letterSpacing = "0px";
   g.fillStyle = "#E2E8F0"; g.font = F(600, 46);
   g.fillText(TRAVELERS.map((t) => t.name).join(" & "), 110, 460);
   if (s.startDate) { g.font = F(600, 40); g.fillText(`${fmtFull(s.startDate)} → ${fmtFull(s.endDate)}`, 110, H - 110); }
@@ -195,7 +211,8 @@ export async function buildBook(ctx, { tripStats, makeTripCanvas }) {
   const total = 3 + stops.length + photoDays.length;
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const g = cv.getContext("2d");
-  try { await document.fonts.load(F(800, 60)); await document.fonts.load(F(600, 40)); } catch {}
+  await loadBookFont();
+  try { await document.fonts.load(F(800, 60), "Hội Việt"); await document.fonts.load(F(600, 40), "Hẹn gặp"); } catch {}
   const pages = [];
   const snap = async () => {
     const b = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.86));

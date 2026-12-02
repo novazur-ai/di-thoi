@@ -4,13 +4,17 @@ import { sectionHead } from "./parts.js";
 
 export const APP = {
   name: "DiThoi",
-  version: "0.5.1", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
+  version: "0.5.2", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
   // Même adresse que l'app : le manifeste et les fichiers sont publiés ensemble par GitHub Pages
   manifestUrl: new URL("../version.json", import.meta.url).href,
 };
 
 // Entrée la plus récente EN PREMIER
 export const CHANGELOG = [
+  {
+    version: "0.5.2", date: "2026-12-02", type: "mineur",
+    changes: ["Livre PDF : nouvelle police Bricolage Grotesque, plus graphique"],
+  },
   {
     version: "0.5.1", date: "2026-12-02", type: "mineur",
     changes: ["Livre PDF : nouvelle couverture pleine page avec la photo des rizières"],
