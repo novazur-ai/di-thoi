@@ -45,9 +45,9 @@ function loadImg(src) {
   }));
   return imgCache.get(src);
 }
-function cover(g, im, x, y, w, h, r = 0) {
+function cover(g, im, x, y, w, h, r = 0, ay = 0.5) {
   g.save(); g.beginPath(); g.roundRect(x, y, w, h, r); g.clip();
-  if (im) { const sc = Math.max(w / im.width, h / im.height); g.drawImage(im, x + (w - im.width * sc) / 2, y + (h - im.height * sc) / 2, im.width * sc, im.height * sc); }
+  if (im) { const sc = Math.max(w / im.width, h / im.height); g.drawImage(im, x + (w - im.width * sc) / 2, y + (h - im.height * sc) * ay, im.width * sc, im.height * sc); }
   else { const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, "#134E4A"); gr.addColorStop(1, ORANGE); g.fillStyle = gr; g.fillRect(x, y, w, h); }
   g.restore();
 }
@@ -71,17 +71,28 @@ function folio(g, n, label) {
 }
 
 // ---------- Pages ----------
+// Photo de couverture du livre (rizières et montagnes, choisie par Théo)
+const COVER = new URL("../img/cover-book.jpg", import.meta.url).href;
+
 async function pageCover(g, ctx, hero) {
   g.fillStyle = INK; g.fillRect(0, 0, W, H);
-  cover(g, await loadImg(hero?.url || hero?.thumbUrl), 0, 0, W, H * 0.72);
-  const gr = g.createLinearGradient(0, H * 0.45, 0, H * 0.74); gr.addColorStop(0, "rgba(15,23,42,0)"); gr.addColorStop(1, INK);
-  g.fillStyle = gr; g.fillRect(0, H * 0.45, W, H * 0.3);
+  const im = (await loadImg(COVER)) || (await loadImg(hero?.url || hero?.thumbUrl));
+  cover(g, im, 0, 0, W, H, 0, 0.12); // cadrage vers le haut : on garde le ciel et les montagnes
+  // Voile sombre en haut pour le titre, léger en bas pour les noms
+  const top = g.createLinearGradient(0, 0, 0, H * 0.42);
+  top.addColorStop(0, "rgba(15,23,42,.82)"); top.addColorStop(0.6, "rgba(15,23,42,.45)"); top.addColorStop(1, "rgba(15,23,42,0)");
+  g.fillStyle = top; g.fillRect(0, 0, W, H * 0.42);
+  const bot = g.createLinearGradient(0, H * 0.84, 0, H);
+  bot.addColorStop(0, "rgba(15,23,42,0)"); bot.addColorStop(1, "rgba(15,23,42,.75)");
+  g.fillStyle = bot; g.fillRect(0, H * 0.84, W, H * 0.16);
   const s = ctx.s;
-  g.fillStyle = "#FDBA74"; g.font = F(800, 40); g.fillText("ĐI THÔI !", 110, H * 0.76);
-  g.fillStyle = "#fff"; g.font = F(800, 150); g.fillText(s.title || "Vietnam 2027", 110, H * 0.76 + 170);
-  g.fillStyle = "#CBD5E1"; g.font = F(600, 46);
-  g.fillText(TRAVELERS.map((t) => t.name).join(" & "), 110, H * 0.76 + 260);
-  if (s.startDate) g.fillText(`${fmtFull(s.startDate)} → ${fmtFull(s.endDate)}`, 110, H * 0.76 + 330);
+  g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 24;
+  g.fillStyle = "#FDBA74"; g.font = F(800, 40); g.fillText("ĐI THÔI !", 110, 200);
+  g.fillStyle = "#fff"; g.font = F(800, 160); g.fillText(s.title || "Vietnam 2027", 104, 370);
+  g.fillStyle = "#E2E8F0"; g.font = F(600, 46);
+  g.fillText(TRAVELERS.map((t) => t.name).join(" & "), 110, 460);
+  if (s.startDate) { g.font = F(600, 40); g.fillText(`${fmtFull(s.startDate)} → ${fmtFull(s.endDate)}`, 110, H - 110); }
+  g.shadowBlur = 0; g.shadowColor = "transparent";
 }
 
 async function pageMap(g, ctx, mapCanvas, st) {
