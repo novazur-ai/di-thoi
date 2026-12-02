@@ -4,13 +4,20 @@ import { sectionHead } from "./parts.js";
 
 export const APP = {
   name: "DiThoi",
-  version: "0.4.0", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
+  version: "0.5.0", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
   // Même adresse que l'app : le manifeste et les fichiers sont publiés ensemble par GitHub Pages
   manifestUrl: new URL("../version.json", import.meta.url).href,
 };
 
 // Entrée la plus récente EN PREMIER
 export const CHANGELOG = [
+  {
+    version: "0.5.0", date: "2026-12-02", type: "fonctionnalité",
+    changes: [
+      "Vietnam Wrapped : le voyage en stories animées, avec une image à partager",
+      "Livre de voyage PDF : couverture, carte, un chapitre par étape, photos du jour en grand",
+    ],
+  },
   {
     version: "0.4.0", date: "2026-12-02", type: "fonctionnalité",
     changes: [

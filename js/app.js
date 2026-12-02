@@ -17,6 +17,7 @@ import { every } from "./lifecycle.js";
 import { fillWeather } from "./weather.js";
 import { renderResume, afterResume, recapActions } from "./recap.js";
 import { notifActions, refreshPush } from "./notify.js";
+import { wrappedActions } from "./wrapped.js";
 import { syncDocs, refreshOffline } from "./offline.js";
 import { autoFamily } from "./views-plan.js";
 const idle = (fn) => (window.requestIdleCallback || ((cb) => setTimeout(cb, 300)))(fn);
@@ -37,7 +38,7 @@ const ctx = {
   render,
   go: (h) => { location.hash = h; },
 };
-const ACTIONS = { ...tripActions, ...planActions, ...settingsActions, ...moneyActions, ...bibleActions, ...countdownActions, ...driverActions, ...transitActions, ...recapActions, ...notifActions };
+const ACTIONS = { ...tripActions, ...planActions, ...settingsActions, ...moneyActions, ...bibleActions, ...countdownActions, ...driverActions, ...transitActions, ...recapActions, ...notifActions, ...wrappedActions };
 const NAV_TABS = ["programme", "carte", "bible"];
 const TABS = [...NAV_TABS, "avant", "budget", "apres", "reglages", "historique", "resume"];
 

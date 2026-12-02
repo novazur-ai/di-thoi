@@ -6,6 +6,7 @@ import {
 import { I, form, toast, confirmBox, lightbox } from "./ui.js";
 import { avatar, trav, photoGrid, empty, sectionHead, uploadBtn, stopDates, extLink } from "./parts.js";
 import { tripImage, createMap, drawTrip, fitTrip } from "./map.js";
+import { exportBook } from "./book.js";
 
 export const CATS = [
   { value: "hebergement", label: "Hébergement", color: "#0B6E5F" },
@@ -124,9 +125,10 @@ export function renderApres(ctx) {
       ${tile(st.flights, "vols")}
       ${tile(eur(st.spent), "dépensés à deux")}
     </div>
+    <button type="button" class="wr-cta" data-act="wrapped"><span class="wr-cta-k">Nouveau</span><strong>Vietnam Wrapped</strong><small>Votre voyage en stories, chiffres et photos du jour</small><span class="wr-cta-go">${I.play}</span></button>
     <section class="card">${sectionHead("Exporter et partager")}
       <button type="button" class="action" data-act="replay"><span class="tr-ic">${I.play}</span><span class="grow"><strong>Rejouer le voyage</strong><small>Le trajet se dessine étape par étape sur la carte</small></span>${I.chev}</button>
-      <button type="button" class="action" data-act="carnet"><span class="tr-ic">${I.book}</span><span class="grow"><strong>Carnet de voyage PDF</strong><small>Jour par jour, avec la carte et vos photos (aussi pour l'imprimer en album)</small></span>${I.chev}</button>
+      <button type="button" class="action" data-act="carnet"><span class="tr-ic">${I.book}</span><span class="grow"><strong>Livre de voyage PDF</strong><small>Couverture, carte, un chapitre par étape, vos photos du jour en grand · prêt à imprimer</small></span>${I.chev}</button>
       <button type="button" class="action" data-act="tripImage"><span class="tr-ic">${I.map}</span><span class="grow"><strong>Image du trajet</strong><small>La carte du Vietnam avec votre tracé (PNG)</small></span>${I.chev}</button>
       <a class="action" href="#/reglages"><span class="tr-ic">${I.people}</span><span class="grow"><strong>Lien famille</strong><small>${s.share?.enabled ? "Actif · pensez à le mettre à jour" : "Une page en lecture seule pour vos proches"}</small></span>${I.chev}</a>
       <div class="action disabled"><span class="tr-ic">${I.video}</span><span class="grow"><strong>Film du voyage</strong><small>Montage 3 à 5 min · arrive dans une prochaine version</small></span></div>
@@ -152,39 +154,6 @@ async function makeTripCanvas(ctx) {
   });
 }
 
-// ---------- Carnet de voyage (impression / PDF) ----------
-async function buildCarnet(ctx) {
-  const { d, s } = ctx;
-  toast("Préparation du carnet…", 6000);
-  let cover = "";
-  try { cover = (await makeTripCanvas(ctx)).toDataURL("image/jpeg", 0.9); } catch (e) { console.warn(e); }
-  let days = daysOfTrip(s);
-  if (!days.length) days = [...new Set([...d.items.map((i) => i.date), ...d.photos.map((p) => p.date)].filter(isISO))].sort();
-  const st = tripStats(d, s);
-  let lastStop = null;
-  const blocks = days.map((day, i) => {
-    const stop = stopForDate(d.stops, day);
-    const head = stop && stop.id !== lastStop ? `<h2 class="pr-stop">${esc(stop.name)} <small>${esc(stopDates(stop))}</small></h2>` : "";
-    lastStop = stop?.id || lastStop;
-    const items = d.items.filter((x) => x.date === day).sort((a, b) => slotTime(a).localeCompare(slotTime(b)));
-    const photos = d.photos.filter((p) => p.date === day).sort((a, b) => (a.takenAt || 0) - (b.takenAt || 0)).slice(0, 6);
-    if (!items.length && !photos.length && !head) return "";
-    return `${head}<article class="pr-day"><h3>Jour ${i + 1} · ${esc(fmtDayLong(day))}</h3>
-      ${items.length ? `<ul>${items.map((x) => `<li><b>${x.slot === "heure" ? esc(x.time) : esc((SLOTS.find((k) => k.id === x.slot) || {}).label || "")}</b> ${esc(x.title)}</li>`).join("")}</ul>` : ""}
-      ${photos.length ? `<div class="pr-photos">${photos.map((p) => `<img src="${esc(safeUrl(p.thumbUrl))}" alt="">`).join("")}</div>` : ""}</article>`;
-  }).join("");
-  const el = document.getElementById("print");
-  el.innerHTML = `<section class="pr-cover"><p class="pr-k">Đi Thôi !</p><h1>${esc(s.title || "Vietnam 2027")}</h1>
-    <p>${esc(TRAVELERS.map((t) => t.name).join(" & "))}${s.startDate ? " · " + esc(fmtFull(s.startDate)) + " → " + esc(fmtFull(s.endDate)) : ""}</p>
-    ${cover ? `<img class="pr-map" src="${cover}" alt="Carte du trajet">` : ""}
-    <p class="pr-stats">${st.stops} étapes · ${st.km.toLocaleString("fr-FR")} km · ${st.photos} photos</p></section>${blocks}`;
-  await Promise.all([...el.querySelectorAll("img")].map((img) => (img.complete ? 0 : new Promise((r) => { img.onload = img.onerror = r; }))));
-  document.body.classList.add("printing");
-  const done = () => { document.body.classList.remove("printing"); window.removeEventListener("afterprint", done); };
-  window.addEventListener("afterprint", done);
-  setTimeout(() => window.print(), 100);
-}
-
 export { updateRate };
 export const moneyActions = {
   expAdd: (ctx) => expForm(ctx),
@@ -192,7 +161,7 @@ export const moneyActions = {
   rateUpdate: (ctx) => updateRate(ctx),
   galWho: (ctx, el) => { ctx.ui.gallery.who = el.dataset.id; ctx.render(); },
   galStop: (ctx, el) => { ctx.ui.gallery.stop = el.value; ctx.render(); },
-  carnet: (ctx) => buildCarnet(ctx),
+  carnet: (ctx) => exportBook(ctx, { tripStats, makeTripCanvas }),
   tripImage: async (ctx) => {
     toast("Création de l'image…");
     try {
