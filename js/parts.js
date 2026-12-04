@@ -1,9 +1,9 @@
 // Petits morceaux d'interface réutilisés par plusieurs écrans
-import { TRAVELERS } from "./config.js";
+import { PEOPLE, TRAVELERS } from "./config.js";
 import { esc, safeUrl, fmtShort, diffDays, grabLink, hasGeo } from "./utils.js";
 import { I } from "./ui.js";
 
-export const trav = (id) => TRAVELERS.find((t) => t.id === id) || { id, name: id || "?", color: "#64748B" };
+export const trav = (id) => PEOPLE.find((t) => t.id === id) || { id, name: id || "?", color: "#64748B" };
 
 export const avatar = (id, size = 30) => {
   const t = trav(id);

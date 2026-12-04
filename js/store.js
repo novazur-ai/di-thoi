@@ -1,5 +1,5 @@
 // Couche de données : Firebase (Auth + Firestore + Storage) ou mode démo local
-import { FIREBASE_CONFIG, TRAVELERS, TRIP_ID, FIREBASE_VERSION } from "./config.js";
+import { FIREBASE_CONFIG, TRAVELERS, GUESTS, TRIP_ID, FIREBASE_VERSION } from "./config.js";
 import { uid } from "./utils.js";
 
 export const COLLECTIONS = ["stops", "items", "tasks", "transports", "expenses", "photos", "checkins", "ideas", "docs", "links", "presence"];
@@ -22,7 +22,7 @@ export async function travelerByEmail(email) {
   if (!email) return null;
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email.trim().toLowerCase()));
   const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return TRAVELERS.find((t) => t.emailSha256 === hex) || null;
+  return [...TRAVELERS, ...GUESTS].find((t) => t.emailSha256 === hex) || null;
 }
 
 export function createStore() {
@@ -30,6 +30,8 @@ export function createStore() {
 }
 
 class BaseStore {
+  // Invité en lecture seule : aucune écriture ne part
+  get ro() { return !!this.me?.readOnly; }
   constructor() {
     this.data = emptyData();
     this.me = null;
@@ -40,7 +42,7 @@ class BaseStore {
   onChange(fn) { this._subs.add(fn); }
   // Historique : une ligne par ajout (les photos sont regroupées par envoi)
   logActivity(col, text) {
-    if (!this.me) return;
+    if (!this.me || this.ro) return;
     this._addRaw("activity", { col, text, by: this.me.id, at: Date.now() });
   }
   _maybeLog(c, data) { if (LOGGED[c]) try { this.logActivity(c, LOGGED[c](data)); } catch {} }
@@ -139,12 +141,14 @@ class FirebaseStore extends BaseStore {
     return ref.id;
   }
   add(c, data) {
+    if (this.ro) return null;
     const id = this._addRaw(c, { ...data, by: this.me?.id || "", createdAt: Date.now() });
     this._maybeLog(c, data);
     return id;
   }
   // Abonne ce téléphone aux notifications et enregistre son jeton (un document par téléphone)
   async pushToken(vapidKey, reg) {
+    if (this.ro) throw new Error("Accès en lecture seule");
     const M = await import(this.base + "firebase-messaging.js");
     if (!(await M.isSupported())) throw new Error("Notifications non prises en charge par ce navigateur");
     const token = await M.getToken(M.getMessaging(this.app), { vapidKey, serviceWorkerRegistration: reg });
@@ -161,21 +165,22 @@ class FirebaseStore extends BaseStore {
   }
 
   setPresence(online) {
-    if (!this.me) return;
+    if (!this.me || this.ro) return;
     this.F.setDoc(this.F.doc(this.col("presence"), this.me.id), { online, at: Date.now() }).catch(() => {});
   }
-  update(c, id, patch) { this.F.updateDoc(this.F.doc(this.col(c), id), patch).catch(report); }
-  remove(c, id) { this.F.deleteDoc(this.F.doc(this.col(c), id)).catch(report); }
-  saveSettings(patch) { return this.F.setDoc(this.tripDoc(), { settings: patch }, { merge: true }).catch(report); }
+  update(c, id, patch) { if (this.ro) return; this.F.updateDoc(this.F.doc(this.col(c), id), patch).catch(report); }
+  remove(c, id) { if (this.ro) return; this.F.deleteDoc(this.F.doc(this.col(c), id)).catch(report); }
+  saveSettings(patch) { if (this.ro) return Promise.resolve(); return this.F.setDoc(this.tripDoc(), { settings: patch }, { merge: true }).catch(report); }
 
   async upload(path, blob) {
+    if (this.ro) throw new Error("Accès en lecture seule");
     const r = this.S.ref(this.storage, `trips/${TRIP_ID}/${path}`);
     await this.S.uploadBytes(r, blob, { contentType: blob.type || "application/octet-stream" });
     return { path: r.fullPath, url: await this.S.getDownloadURL(r) };
   }
   deleteFile(path) { if (path) this.S.deleteObject(this.S.ref(this.storage, path)).catch(() => {}); }
 
-  publishPublic(token, snap) { return this.F.setDoc(this.F.doc(this.db, "publicTrips", token), snap); }
+  publishPublic(token, snap) { if (this.ro) return Promise.resolve(); return this.F.setDoc(this.F.doc(this.db, "publicTrips", token), snap); }
   unpublish(token) { return this.F.deleteDoc(this.F.doc(this.db, "publicTrips", token)).catch(() => {}); }
   async readPublic(token) {
     const s = await this.F.getDoc(this.F.doc(this.db, "publicTrips", token));
@@ -211,7 +216,7 @@ class DemoStore extends BaseStore {
         }
       }
     }
-    this.me = { ...TRAVELERS[0] };
+    this.me = new URLSearchParams(location.search).has("ro") ? { ...GUESTS[0] } : { ...TRAVELERS[0] };
     this.ready = true;
     this.persist();
     onAuth(this.me);
@@ -240,6 +245,7 @@ class DemoStore extends BaseStore {
     return id;
   }
   add(c, data) {
+    if (this.ro) return null;
     const id = uid();
     this.data[c].push({ ...data, id, by: this.me.id, createdAt: Date.now() });
     this.commit();
@@ -249,26 +255,30 @@ class DemoStore extends BaseStore {
   async pushToken() { throw new Error("Indisponible en mode démo"); }
   async pushOff() {}
   setPresence(online) {
-    if (!this.me) return;
+    if (!this.me || this.ro) return;
     const list = (this.data.presence ||= []);
     const x = list.find((p) => p.id === this.me.id);
     if (x) Object.assign(x, { online, at: Date.now() }); else list.push({ id: this.me.id, online, at: Date.now() });
     this.commit();
   }
   update(c, id, patch) {
+    if (this.ro) return;
     const x = this.data[c].find((d) => d.id === id);
     if (x) Object.assign(x, patch);
     this.commit();
   }
   remove(c, id) {
+    if (this.ro) return;
     this.data[c] = this.data[c].filter((d) => d.id !== id);
     this.commit();
   }
   saveSettings(patch) {
+    if (this.ro) return Promise.resolve();
     this.data.settings = deepMerge(this.data.settings || {}, patch);
     this.commit();
   }
   async upload(path, blob) {
+    if (this.ro) throw new Error("Accès en lecture seule");
     const full = `trips/${TRIP_ID}/${path}`;
     await this.files.put(full, blob);
     return { path: full, url: URL.createObjectURL(blob) };

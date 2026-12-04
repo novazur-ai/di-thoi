@@ -15,6 +15,7 @@ const supported = () => "Notification" in window && "serviceWorker" in navigator
 const active = () => supported() && Notification.permission === "granted" && !!localStorage.getItem("dithoi-push-id");
 
 export function notifSectionHtml(ctx) {
+  if (ctx.store.ro) return "";
   const me = ctx.store.me?.id, p = ctx.s.notif?.[me] || {};
   let status, btn = "";
   if (!FCM_VAPID_KEY) status = "À configurer : il manque la clé Web Push (voir le guide d'installation).";

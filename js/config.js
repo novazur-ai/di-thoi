@@ -50,3 +50,9 @@ export const FIREBASE_VERSION = "13.2.0";
 
 // Notifications : clé publique « Web Push » (Firebase → Paramètres du projet → Cloud Messaging → Certificats Web Push)
 export const FCM_VAPID_KEY = "";
+
+// Invités en lecture seule : ils voient tout mais ne peuvent rien modifier (et ne comptent pas comme voyageurs)
+export const GUESTS = [
+  { id: "johann", name: "Johann", emailSha256: "b66add3892434b94042c40007accc862157a68dec30af3cb9a719de10a371d7e", color: "#6366F1", readOnly: true },
+];
+export const PEOPLE = [...TRAVELERS, ...GUESTS];

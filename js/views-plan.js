@@ -223,6 +223,7 @@ export function renderReglages(ctx) {
       <button type="button" class="btn btn-soft btn-sm" data-act="exportJson">${I.dl} Exporter (JSON)</button></section>
     <section class="card">${sectionHead("Compte")}
       <p>${me ? `${avatar(me.id, 26)} Connecté en tant que <strong>${esc(me.name)}</strong>${me.email ? ` (${esc(me.email)})` : ""}` : ""}</p>
+      ${store.ro ? `<p class="ro-note">👀 Accès en lecture seule : vous pouvez tout consulter, mais pas modifier.</p>` : ""}
       ${store.mode === "firebase" ? `<button type="button" class="btn btn-ghost btn-sm danger" data-act="logout">Se déconnecter</button>` : ""}</section>
     ${notifSectionHtml(ctx)}
     ${versionSectionHtml()}

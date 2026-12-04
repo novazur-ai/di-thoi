@@ -38,6 +38,10 @@ const ctx = {
   render,
   go: (h) => { location.hash = h; },
 };
+// Actions qui modifient les données : refusées aux invités en lecture seule
+const EDIT_ACTS = new Set(["checkin", "docDel", "expAdd", "expEdit", "ideaAdd", "ideaEdit", "ideaPlan", "itemAdd", "itemEdit", "itemToggle",
+  "linkAdd", "linkEdit", "notifKind", "notifOn", "notifOff", "rateUpdate", "settingsEdit", "sharePublish", "shareStop", "stopAdd", "stopEdit",
+  "taskAdd", "taskEdit", "taskToggle", "trAdd", "trEdit", "trCheckin"]);
 const ACTIONS = { ...tripActions, ...planActions, ...settingsActions, ...moneyActions, ...bibleActions, ...countdownActions, ...driverActions, ...transitActions, ...recapActions, ...notifActions, ...wrappedActions };
 const NAV_TABS = ["programme", "carte", "bible"];
 const TABS = [...NAV_TABS, "avant", "budget", "apres", "reglages", "historique", "resume"];
@@ -160,8 +164,9 @@ async function boot() {
       $("main").hidden = false;
       $("nav").hidden = false;
       if (store.mode === "demo") document.body.classList.add("is-demo");
+      document.body.classList.toggle("ro", !!store.ro);
       render();
-      if (!ctx._inited) { ctx._inited = true; initPresence(ctx); initGeo(ctx); initVersionCheck();
+      if (!ctx._inited) { ctx._inited = true; initPresence(ctx); if (!store.ro) initGeo(ctx); initVersionCheck();
         idle(() => { autoFamily(ctx); refreshPush(ctx); });
         refreshOffline(ctx.d.docs).then(() => route().tab === "avant" && render());
         document.addEventListener("visibilitychange", () => { if (!document.hidden) idle(() => autoFamily(ctx)); });
@@ -197,6 +202,7 @@ document.addEventListener("click", (e) => {
   const fn = ACTIONS[el.dataset.act];
   if (!fn) return;
   if (el.tagName !== "INPUT") e.preventDefault();
+  if (store.ro && EDIT_ACTS.has(el.dataset.act)) { if (el.tagName === "INPUT") el.checked = !el.checked; return toast("Accès en lecture seule 👀"); }
   fn(ctx, el);
 });
 
@@ -215,6 +221,7 @@ document.addEventListener("change", async (e) => {
   const el = e.target;
   if (el.matches("select[data-act]")) return ACTIONS[el.dataset.act]?.(ctx, el);
   if (!el.matches("input[data-upload]") || !el.files?.length) return;
+  if (store.ro) { el.value = ""; return toast("Accès en lecture seule 👀"); }
   const files = [...el.files];
   el.value = "";
   try {

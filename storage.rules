@@ -1,20 +1,24 @@
 rules_version = '2';
 
 // Règles Storage de Đi Thôi ! (photos et documents)
-// Remplacez les deux adresses par vos adresses Gmail (en minuscules).
+// Remplacez les adresses par les vraies (en minuscules) : éditeurs = vous deux, lecteurs = invités en lecture seule.
 service firebase.storage {
   match /b/{bucket}/o {
 
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function isEditor() {
+      return verified() && request.auth.token.email.lower() in ['theo@gmail.com', 'alessia@gmail.com'];
+    }
     function isMember() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email.lower() in ['theo@gmail.com', 'alessia@gmail.com'];
+      return isEditor() || (verified() && request.auth.token.email.lower() in ['invite@gmail.com']);
     }
 
     match /trips/{tripId}/{allPaths=**} {
       allow read: if isMember();
       // Envoi limité à 20 Mo par fichier, suppression autorisée
-      allow write: if isMember() && (request.resource == null || request.resource.size < 20 * 1024 * 1024);
+      allow write: if isEditor() && (request.resource == null || request.resource.size < 20 * 1024 * 1024);
     }
   }
 }

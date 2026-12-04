@@ -730,3 +730,30 @@ html, body { overflow-x: clip; }
 .wr-route { z-index: 0; top: 60px; right: 0; width: 62%; max-height: 52%; }
 .wr-s > :not(.wr-route):not(.wr-blob) { position: relative; z-index: 1; }
 .btn.on-dark { background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.4); }
+
+/* Invité en lecture seule : boutons de modification masqués, cases non cliquables */
+body.ro button[data-act="checkin"],
+body.ro button[data-act="docDel"],
+body.ro button[data-act="expAdd"],
+body.ro button[data-act="expEdit"],
+body.ro button[data-act="ideaAdd"],
+body.ro button[data-act="ideaEdit"],
+body.ro button[data-act="ideaPlan"],
+body.ro button[data-act="itemAdd"],
+body.ro button[data-act="itemEdit"],
+body.ro button[data-act="linkAdd"],
+body.ro button[data-act="linkEdit"],
+body.ro button[data-act="rateUpdate"],
+body.ro button[data-act="settingsEdit"],
+body.ro button[data-act="sharePublish"],
+body.ro button[data-act="shareStop"],
+body.ro button[data-act="stopAdd"],
+body.ro button[data-act="stopEdit"],
+body.ro button[data-act="taskAdd"],
+body.ro button[data-act="taskEdit"],
+body.ro button[data-act="trAdd"],
+body.ro button[data-act="trEdit"],
+body.ro label:has(input[data-upload]), body.ro input[data-upload],
+body.ro .lightbox [data-lb="fav"], body.ro .lightbox [data-lb="del"] { display: none !important; }
+body.ro [data-act="itemToggle"], body.ro [data-act="taskToggle"], body.ro [data-act="trCheckin"] { pointer-events: none; opacity: .75; }
+.ro-note { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #EEF2FF; color: #3730A3; font-size: 13.5px; font-weight: 600; }
