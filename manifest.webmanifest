@@ -9,6 +9,10 @@
   "orientation": "portrait",
   "background_color": "#F3F6F5",
   "theme_color": "#0B6E5F",
+  "shortcuts": [
+    { "name": "Aujourd'hui", "short_name": "Aujourd'hui", "url": "./#/programme", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Montrer au chauffeur", "short_name": "Chauffeur", "url": "./?do=chauffeur", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ],
   "share_target": {
     "action": "./",
     "method": "GET",

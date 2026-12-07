@@ -1,12 +1,8 @@
 // Đi Thôi ! — point d'entrée : démarrage, navigation, actions
 import { createStore, defaultTasks } from "./store.js";
-import { todayISO, fmtClock, uid } from "./utils.js";
+import { todayISO, fmtClock, uid, stopForDate, sortStops } from "./utils.js";
 import { toast } from "./ui.js";
 import { renderCarte, renderProgramme, afterProgramme, tripActions } from "./views-trip.js";
-import { renderAvant, renderReglages, renderHistorique, planActions, settingsActions } from "./views-plan.js";
-import { renderBudget, renderApres, renderFamille, moneyActions } from "./views-money.js";
-import { importPhotos } from "./photos.js";
-import { renderBible, bibleActions, onConvInput, onTranslatorSubmit } from "./bible.js";
 import { updateNav } from "./nav.js";
 import { initSheet } from "./sheet.js";
 import { initPresence } from "./presence.js";
@@ -15,16 +11,10 @@ import { initVersionCheck } from "./version.js";
 import { countdownActions, syncTicker } from "./countdown.js";
 import { every } from "./lifecycle.js";
 import { fillWeather } from "./weather.js";
-import { renderResume, afterResume, recapActions } from "./recap.js";
-import { notifActions, refreshPush } from "./notify.js";
-import { wrappedActions } from "./wrapped.js";
-import { syncDocs, refreshOffline } from "./offline.js";
-import { autoFamily } from "./views-plan.js";
 const idle = (fn) => (window.requestIdleCallback || ((cb) => setTimeout(cb, 300)))(fn);
-import { driverActions } from "./driver.js";
+import { driverActions, openDriver, canDrive } from "./driver.js";
 import { transitActions } from "./transit.js";
 import { takeShare, shareToIdea } from "./share.js";
-import { ideaForm } from "./views-plan.js";
 
 const $ = (id) => document.getElementById(id);
 const store = createStore();
@@ -42,7 +32,31 @@ const ctx = {
 const EDIT_ACTS = new Set(["checkin", "docDel", "expAdd", "expEdit", "ideaAdd", "ideaEdit", "ideaPlan", "itemAdd", "itemEdit", "itemToggle",
   "linkAdd", "linkEdit", "notifKind", "notifOn", "notifOff", "rateUpdate", "settingsEdit", "sharePublish", "shareStop", "stopAdd", "stopEdit",
   "taskAdd", "taskEdit", "taskToggle", "trAdd", "trEdit", "trCheckin"]);
-const ACTIONS = { ...tripActions, ...planActions, ...settingsActions, ...moneyActions, ...bibleActions, ...countdownActions, ...driverActions, ...transitActions, ...recapActions, ...notifActions, ...wrappedActions };
+const ACTIONS = { ...tripActions, ...countdownActions, ...driverActions, ...transitActions };
+
+// Chargement à la demande : seule la page d'accueil (carte + planning) est chargée au lancement.
+// Le reste arrive en arrière-plan juste après, ou tout de suite si on ouvre la page concernée.
+const LAZY = {
+  plan: () => import("./views-plan.js"), money: () => import("./views-money.js"), bible: () => import("./bible.js"),
+  recap: () => import("./recap.js"), wrapped: () => import("./wrapped.js"), notify: () => import("./notify.js"),
+  photos: () => import("./photos.js"), offline: () => import("./offline.js"),
+};
+const mods = {}, loading = {};
+function load(name) {
+  return (loading[name] ??= LAZY[name]().then((m) => {
+    for (const [k, v] of Object.entries(m)) if (k.endsWith("Actions")) Object.assign(ACTIONS, v);
+    return (mods[name] = m);
+  }).catch((e) => { delete loading[name]; throw e; }));
+}
+const loadAll = () => Promise.all(Object.keys(LAZY).map(load));
+const TAB_MOD = { avant: "plan", reglages: "plan", historique: "plan", budget: "money", apres: "money", bible: "bible", resume: "recap" };
+
+// Suppression avec « Annuler » pendant 5 secondes
+ctx.del = (col, id, label = "Supprimé") => {
+  const x = ctx.d[col]?.find((d) => d.id === id);
+  store.remove(col, id);
+  if (x) toast(label, 5000, { label: "Annuler", fn: () => store.restore(col, x) });
+};
 const NAV_TABS = ["programme", "carte", "bible"];
 const TABS = [...NAV_TABS, "avant", "budget", "apres", "reglages", "historique", "resume"];
 
@@ -55,7 +69,7 @@ const route = () => {
 function render() {
   renderView();
   syncTicker();
-  idle(() => { fillWeather(); if (route().tab === "avant") syncDocs(ctx); }); // compte à rebours : minuterie seulement s'il est à l'écran
+  idle(() => { fillWeather(); if (route().tab === "avant") mods.offline?.syncDocs(ctx); }); // compte à rebours : minuterie seulement s'il est à l'écran
 }
 function renderView() {
   const { tab, arg } = route();
@@ -87,19 +101,28 @@ function renderView() {
     return;
   }
   const y = window.scrollY;
+  const need = TAB_MOD[t];
+  if (need && !mods[need]) {
+    // Page pas encore chargée (ouverture très rapide ou hors ligne au premier lancement)
+    view.innerHTML = `<div class="page"><p class="muted page-load">Chargement…</p></div>`;
+    view.dataset.key = "";
+    load(need).then(render).catch(() => { view.innerHTML = `<div class="page"><p class="muted page-load">Page indisponible hors ligne pour l'instant. Réessayez avec du réseau.</p></div>`; });
+    return;
+  }
+  const { plan, money, bible, recap } = mods;
   view.innerHTML =
-    t === "avant" ? renderAvant(ctx)
+    t === "avant" ? plan.renderAvant(ctx)
     : t === "programme" ? renderProgramme(ctx, arg)
-    : t === "budget" ? renderBudget(ctx)
-    : t === "apres" ? renderApres(ctx)
-    : t === "bible" ? renderBible(ctx)
-    : t === "historique" ? renderHistorique(ctx)
-    : t === "resume" ? renderResume(ctx, arg)
-    : renderReglages(ctx);
+    : t === "budget" ? money.renderBudget(ctx)
+    : t === "apres" ? money.renderApres(ctx)
+    : t === "bible" ? bible.renderBible(ctx)
+    : t === "historique" ? plan.renderHistorique(ctx)
+    : t === "resume" ? recap.renderResume(ctx, arg)
+    : plan.renderReglages(ctx);
   view.dataset.key = key;
   window.scrollTo(0, same ? y : 0);
   if (t === "programme") afterProgramme();
-  if (t === "resume") afterResume(ctx);
+  if (t === "resume") recap.afterResume(ctx);
 }
 
 // ---------------------------------------------------------------------
@@ -151,7 +174,7 @@ async function showFamille() {
   $("nav").hidden = true;
   $("mapView").hidden = true;
   $("view").hidden = false;
-  await renderFamille(ctx, route().arg, $("view"));
+  await (await load("money")).renderFamille(ctx, route().arg, $("view"));
 }
 
 async function boot() {
@@ -167,11 +190,21 @@ async function boot() {
       document.body.classList.toggle("ro", !!store.ro);
       render();
       if (!ctx._inited) { ctx._inited = true; initPresence(ctx); if (!store.ro) initGeo(ctx); initVersionCheck();
-        idle(() => { autoFamily(ctx); refreshPush(ctx); });
-        refreshOffline(ctx.d.docs).then(() => route().tab === "avant" && render());
-        document.addEventListener("visibilitychange", () => { if (!document.hidden) idle(() => autoFamily(ctx)); });
+        // Le reste de l'app se charge en arrière-plan, une fois la page d'accueil affichée
+        idle(() => loadAll().then(() => {
+          mods.plan.autoFamily(ctx); mods.notify.refreshPush(ctx);
+          mods.offline.refreshOffline(ctx.d.docs).then(() => route().tab === "avant" && render());
+          document.addEventListener("visibilitychange", () => { if (!document.hidden) idle(() => mods.plan.autoFamily(ctx)); });
+        }).catch(() => {}));
         const sh = takeShare();
-        if (sh) setTimeout(() => ideaForm(ctx, shareToIdea(sh)), 250);
+        if (sh) load("plan").then((m) => m.ideaForm(ctx, shareToIdea(sh)));
+        // Raccourci de l'icône : « Montrer au chauffeur »
+        const q = new URLSearchParams(location.search);
+        if (q.get("do") === "chauffeur") {
+          q.delete("do"); history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+          const st = stopForDate(ctx.d.stops, ctx.today) || sortStops(ctx.d.stops).find((x) => canDrive(x));
+          if (st && canDrive(st)) openDriver(ctx, "stops", st.id); else toast("Ajoutez d'abord un hôtel à une étape (via la recherche).", 5000);
+        }
       }
       requestAnimationFrame(() => updateNav(NAV_TABS.includes(route().tab) ? route().tab : route().tab === "" ? "carte" : null, { animate: false }));
     });
@@ -200,21 +233,25 @@ document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
   if (!el || el.tagName === "SELECT" || !store.me) return;
   const fn = ACTIONS[el.dataset.act];
-  if (!fn) return;
+  if (!fn) { // action d'une partie pas encore chargée : on la charge puis on l'exécute
+    const act = el.dataset.act;
+    if (!(store.ro && EDIT_ACTS.has(act))) loadAll().then(() => ACTIONS[act]?.(ctx, el)).catch(() => {});
+    return;
+  }
   if (el.tagName !== "INPUT") e.preventDefault();
   if (store.ro && EDIT_ACTS.has(el.dataset.act)) { if (el.tagName === "INPUT") el.checked = !el.checked; return toast("Accès en lecture seule 👀"); }
   fn(ctx, el);
 });
 
 document.addEventListener("submit", (e) => {
-  if (e.target.matches("[data-trform]")) { e.preventDefault(); onTranslatorSubmit(ctx, e.target); }
+  if (e.target.matches("[data-trform]")) { e.preventDefault(); mods.bible?.onTranslatorSubmit(ctx, e.target); }
 });
 document.addEventListener("toggle", (e) => {
   if (e.target.matches?.("details[data-sos]")) ctx.ui.sosOpen = e.target.open;
 }, true);
 
 document.addEventListener("input", (e) => {
-  if (e.target.matches("[data-conv]")) onConvInput(ctx, e.target);
+  if (e.target.matches("[data-conv]")) mods.bible?.onConvInput(ctx, e.target);
 });
 
 document.addEventListener("change", async (e) => {
@@ -226,7 +263,7 @@ document.addEventListener("change", async (e) => {
   el.value = "";
   try {
     if (el.dataset.upload === "photos") {
-      const r = await importPhotos(files, {
+      const r = await (await load("photos")).importPhotos(files, {
         store,
         fallbackDate: todayISO(),
         stopId: el.dataset.stop || "",

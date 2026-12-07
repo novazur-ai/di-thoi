@@ -232,7 +232,7 @@ async function stopForm(ctx, x = {}) {
   });
   if (!r) return;
   if (r.__delete) {
-    if (await confirmBox(`Supprimer l'étape « ${x.name} » ?`)) { ctx.store.remove("stops", x.id); ctx.ui.stopId = null; ctx.render(); }
+    if (await confirmBox(`Supprimer l'étape « ${x.name} » ?`)) { ctx.del("stops", x.id, "Étape supprimée"); ctx.ui.stopId = null; ctx.render(); }
     return;
   }
   if (r.arrive && r.depart && r.depart < r.arrive) return toast("Le départ doit être après l'arrivée.");
@@ -274,7 +274,7 @@ export async function itemForm(ctx, x = {}, preset = {}) {
     deleteLabel: x.id ? "Supprimer" : "",
   });
   if (!r) return null;
-  if (r.__delete) { if (await confirmBox(`Supprimer « ${x.title} » ?`)) ctx.store.remove("items", x.id); return null; }
+  if (r.__delete) { if (await confirmBox(`Supprimer « ${x.title} » ?`)) ctx.del("items", x.id, "Activité supprimée"); return null; }
   const data = { title: r.title, date: r.date, slot: r.slot, time: r.slot === "heure" ? r.time || "" : "", place: r.place.name, mapsUrl: r.place.mapsUrl, lat: r.place.lat, lng: r.place.lng, placeId: r.place.placeId };
   if (x.id) ctx.store.update("items", x.id, data);
   else ctx.store.add("items", { ...data, done: false });

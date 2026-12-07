@@ -126,7 +126,7 @@ async function trForm(ctx, x = {}) {
     deleteLabel: x.id ? "Supprimer" : "",
   });
   if (!r) return;
-  if (r.__delete) { if (await confirmBox("Supprimer ce trajet ?")) ctx.store.remove("transports", x.id); return; }
+  if (r.__delete) { if (await confirmBox("Supprimer ce trajet ?")) ctx.del("transports", x.id, "Trajet supprimé"); return; }
   if (x.id) ctx.store.update("transports", x.id, r); else ctx.store.add("transports", r);
 }
 
@@ -140,7 +140,7 @@ async function taskForm(ctx, x = {}, list) {
     deleteLabel: x.id ? "Supprimer" : "",
   });
   if (!r) return;
-  if (r.__delete) { ctx.store.remove("tasks", x.id); return; }
+  if (r.__delete) { ctx.del("tasks", x.id, "Élément supprimé"); return; }
   if (x.id) ctx.store.update("tasks", x.id, r);
   else ctx.store.add("tasks", { list, done: false, due: "", ...r });
 }
@@ -157,7 +157,7 @@ export async function ideaForm(ctx, x = {}) {
     deleteLabel: x.id ? "Supprimer" : "",
   });
   if (!r) return;
-  if (r.__delete) { ctx.store.remove("ideas", x.id); return; }
+  if (r.__delete) { ctx.del("ideas", x.id, "Idée supprimée"); return; }
   const data = { title: r.title, note: r.note, link: r.link || "", place: r.place.name, mapsUrl: r.place.mapsUrl, lat: r.place.lat, lng: r.place.lng, placeId: r.place.placeId };
   if (x.id) ctx.store.update("ideas", x.id, data); else ctx.store.add("ideas", data);
 }

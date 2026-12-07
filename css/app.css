@@ -1,3 +1,7 @@
+/* Police de l'app, hébergée avec elle (Plus Jakarta Sans, licence OFL) */
+@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 200 800; font-display: swap; src: url(../fonts/plus-jakarta-sans-latin-wght-normal.woff2) format("woff2-variations"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 200 800; font-display: swap; src: url(../fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2) format("woff2-variations"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 200 800; font-display: swap; src: url(../fonts/plus-jakarta-sans-vietnamese-wght-normal.woff2) format("woff2-variations"); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
 /* Đi Thôi ! — maquette A « Carte au centre » */
 :root {
   --jade: #0B6E5F; --jade-d: #08564A; --jade-l: #E3EFEC; --jade-ll: #F3F6F5;
@@ -74,15 +78,15 @@ input, select, textarea { font: inherit; color: var(--ink); }
   transform-origin: center; box-shadow: 0 6px 16px rgba(11, 110, 95, .28); }
 /* micro-animations des icônes, seulement sur l'onglet actif */
 .pt-dot { offset-path: path("M3 19 C9 4, 17 22, 27 6"); offset-distance: 0%; opacity: 0; }
-.pt.active .pt-dot { opacity: 1; animation: pt-route 2.6s ease-in-out infinite alternate; }
+.pt.active .pt-dot { opacity: 1; animation: pt-route 2.6s ease-in-out 3 alternate; }
 @keyframes pt-route { to { offset-distance: 100%; } }
-.pt.active .pt-route { animation: pt-dash 1.2s linear infinite; }
+.pt.active .pt-route { animation: pt-dash 1.2s linear 3; }
 @keyframes pt-dash { to { stroke-dashoffset: -12.4; } }
 .pt-cal { transition: transform .3s; }
-.pt.active .pt-cal { fill: #FDBA74; animation: pt-cal 3s steps(1) infinite; }
+.pt.active .pt-cal { fill: #FDBA74; animation: pt-cal 3s steps(1) 3; }
 @keyframes pt-cal { 0% { transform: translate(0, 0); } 25% { transform: translate(4.5px, 0); } 50% { transform: translate(9px, 0); } 75% { transform: translate(4.5px, 3px); } }
 .pt-spark { opacity: 0; transform-origin: 18px 2.5px; }
-.pt.active .pt-spark { animation: pt-spark 1.8s ease-in-out infinite; }
+.pt.active .pt-spark { animation: pt-spark 1.8s ease-in-out 3; }
 @keyframes pt-spark { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
 @media (prefers-reduced-motion: reduce) { .pt.active * { animation: none !important; } .pt.active .pt-dot { offset-distance: 60%; } }
 
@@ -173,7 +177,7 @@ input, select, textarea { font: inherit; color: var(--ink); }
 .pres.online .avatar { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #F472B6; }
 .pres-dot { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #22C55E; border: 2px solid #fff; }
 .hearts { position: absolute; left: 50%; bottom: 60%; width: 0; height: 0; pointer-events: none; }
-.hearts i { position: absolute; left: -6px; bottom: 0; width: 13px; height: 13px; color: #EC4899; opacity: 0; animation: heart-up 2.4s ease-out infinite; }
+.hearts i { position: absolute; left: -6px; bottom: 0; width: 13px; height: 13px; color: #EC4899; opacity: 0; animation: heart-up 2.4s ease-out 3; }
 .hearts i:nth-child(2) { animation-delay: .8s; left: -14px; width: 10px; height: 10px; }
 .hearts i:nth-child(3) { animation-delay: 1.6s; left: 2px; width: 11px; height: 11px; }
 .hearts svg, .heart-burst svg { width: 100%; height: 100%; display: block; }
@@ -517,7 +521,7 @@ body[data-tab="famille"] .view { padding-bottom: 32px; }
 .iata.long { font-size: 20px; line-height: 1.15; max-width: 9ch; }
 .bp-plane { display: flex; align-items: center; gap: 6px; color: #FDBA74; }
 .bp-plane span { flex: 1; border-top: 2px dashed rgba(253,186,116,.5); }
-.bp-plane svg { width: 22px; height: 22px; animation: bp-fly 3s ease-in-out infinite; }
+.bp-plane svg { width: 22px; height: 22px; animation: bp-fly 3s ease-in-out 3; }
 @keyframes bp-fly { 50% { transform: translateY(-3px) rotate(-4deg); } }
 .flip { display: flex; justify-content: center; align-items: flex-start; gap: 4px; }
 .fl-c { display: flex; flex-direction: column; align-items: center; gap: 5px; }
@@ -757,3 +761,8 @@ body.ro label:has(input[data-upload]), body.ro input[data-upload],
 body.ro .lightbox [data-lb="fav"], body.ro .lightbox [data-lb="del"] { display: none !important; }
 body.ro [data-act="itemToggle"], body.ro [data-act="taskToggle"], body.ro [data-act="trCheckin"] { pointer-events: none; opacity: .75; }
 .ro-note { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #EEF2FF; color: #3730A3; font-size: 13.5px; font-weight: 600; }
+
+/* Bouton « Annuler » dans le message du bas */
+#toast.has-act { pointer-events: auto; display: flex; align-items: center; gap: 14px; }
+#toast button { border: 0; background: none; color: #FDBA74; font: inherit; font-weight: 800; padding: 4px 2px; cursor: pointer; }
+.page-load { padding: 40px 0; text-align: center; }

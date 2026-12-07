@@ -222,7 +222,7 @@ async function linkForm(ctx, x = {}) {
     deleteLabel: x.id ? "Supprimer" : "",
   });
   if (!r) return;
-  if (r.__delete) { if (await confirmBox(`Supprimer « ${x.title} » ?`)) ctx.store.remove("links", x.id); return; }
+  if (r.__delete) { if (await confirmBox(`Supprimer « ${x.title} » ?`)) ctx.del("links", x.id, "Lien supprimé"); return; }
   if (r.url && !/^https?:\/\//i.test(r.url)) r.url = "https://" + r.url;
   if (x.id) ctx.store.update("links", x.id, r); else ctx.store.add("links", r);
 }

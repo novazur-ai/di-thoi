@@ -169,6 +169,8 @@ class FirebaseStore extends BaseStore {
     this.F.setDoc(this.F.doc(this.col("presence"), this.me.id), { online, at: Date.now() }).catch(() => {});
   }
   update(c, id, patch) { if (this.ro) return; this.F.updateDoc(this.F.doc(this.col(c), id), patch).catch(report); }
+  // Remet un élément supprimé (bouton « Annuler »), avec le même identifiant
+  restore(c, x) { if (this.ro) return; const { id, ...rest } = x; this.F.setDoc(this.F.doc(this.col(c), id), rest).catch(report); }
   remove(c, id) { if (this.ro) return; this.F.deleteDoc(this.F.doc(this.col(c), id)).catch(report); }
   saveSettings(patch) { if (this.ro) return Promise.resolve(); return this.F.setDoc(this.tripDoc(), { settings: patch }, { merge: true }).catch(report); }
 
@@ -267,6 +269,7 @@ class DemoStore extends BaseStore {
     if (x) Object.assign(x, patch);
     this.commit();
   }
+  restore(c, x) { if (this.ro) return; this.data[c].push(x); this.commit(); }
   remove(c, id) {
     if (this.ro) return;
     this.data[c] = this.data[c].filter((d) => d.id !== id);

@@ -40,7 +40,7 @@ export const KIND_ICON = { vol: I.plane, train: I.train, voiture: I.car, bus: I.
 
 // ---------- Toast ----------
 let toastTimer;
-export function toast(msg, ms = 2600) {
+export function toast(msg, ms = 2600, action = null) {
   let el = document.getElementById("toast");
   if (!el) {
     el = document.createElement("div");
@@ -49,6 +49,13 @@ export function toast(msg, ms = 2600) {
     document.body.appendChild(el);
   }
   el.textContent = msg;
+  el.classList.toggle("has-act", !!action);
+  if (action) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = action.label;
+    b.onclick = () => { el.classList.remove("show"); action.fn(); };
+    el.appendChild(b);
+  }
   el.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("show"), ms);

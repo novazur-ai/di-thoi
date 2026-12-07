@@ -6,7 +6,6 @@ import {
 import { I, form, toast, confirmBox, lightbox } from "./ui.js";
 import { avatar, trav, photoGrid, empty, sectionHead, uploadBtn, stopDates, extLink } from "./parts.js";
 import { tripImage, createMap, drawTrip, fitTrip } from "./map.js";
-import { exportBook } from "./book.js";
 
 export const CATS = [
   { value: "hebergement", label: "Hébergement", color: "#0B6E5F" },
@@ -69,7 +68,7 @@ async function expForm(ctx, x = {}) {
     deleteLabel: x.id ? "Supprimer" : "",
   });
   if (!r) return;
-  if (r.__delete) { if (await confirmBox("Supprimer cette dépense ?")) ctx.store.remove("expenses", x.id); return; }
+  if (r.__delete) { if (await confirmBox("Supprimer cette dépense ?")) ctx.del("expenses", x.id, "Dépense supprimée"); return; }
   let rate = ctx.s.vndPerEur;
   if (r.currency === "VND" && !rate) { await updateRate(ctx); rate = ctx.store.data.settings.vndPerEur; }
   if (r.currency === "VND" && !rate) return toast("Renseignez d'abord le taux € / ₫ (Réglages).");
@@ -161,7 +160,7 @@ export const moneyActions = {
   rateUpdate: (ctx) => updateRate(ctx),
   galWho: (ctx, el) => { ctx.ui.gallery.who = el.dataset.id; ctx.render(); },
   galStop: (ctx, el) => { ctx.ui.gallery.stop = el.value; ctx.render(); },
-  carnet: (ctx) => exportBook(ctx, { tripStats, makeTripCanvas }),
+  carnet: async (ctx) => (await import("./book.js")).exportBook(ctx, { tripStats, makeTripCanvas }),
   tripImage: async (ctx) => {
     toast("Création de l'image…");
     try {
