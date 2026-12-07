@@ -52,8 +52,10 @@ export function renderCarte(ctx) {
     onStop: (st) => { ui.stopId = st.id; ctx.render(); setSheet(ctx, "half"); setTimeout(() => focusOn(ctx, st), 280); },
     onPhoto: (p) => openPhoto(ctx, p.id),
   });
-  const key = stops.map((x) => `${x.id}${x.lat}${x.lng}`).join("|");
-  if (ctx._fitKey !== key && !sel) { fitTrip(ctx.map, d, fitPad()); ctx._fitKey = key; }
+  // Recadrage quand les étapes changent, ou quand la place de la carte change (grand écran)
+  const side = document.body.classList.contains("wide") && document.body.dataset.tab !== "carte";
+  const key = stops.map((x) => `${x.id}${x.lat}${x.lng}`).join("|") + (document.body.classList.contains("wide") ? side : "");
+  if (ctx._fitKey !== key && !sel) { ctx._fitKey = key; setTimeout(() => { ctx.map.invalidateSize(); fitTrip(ctx.map, d, side ? { tl: [50, 60], br: [50, 50] } : fitPad()); }, 60); }
 
   const bm = getBasemapMode();
   document.getElementById("mapTop").innerHTML = `
@@ -64,7 +66,7 @@ export function renderCarte(ctx) {
     </div>
     <div class="top-right">
       ${presenceHtml(ctx, 32)}
-      <a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a>
+      <button type="button" class="icon-btn" data-act="search" aria-label="Rechercher">${I.search}</button><a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a>
     </div>`;
   document.getElementById("mapOverlay").innerHTML = countdownCard(ctx);
   const body = document.getElementById("sheetBody");
@@ -161,7 +163,7 @@ export function renderProgramme(ctx, arg) {
   const { d, s, today, ui } = ctx;
   const days = daysOfTrip(s);
   if (!days.length)
-    return `<div class="page"><div class="page-head"><h1>Programme</h1><a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a></div>${empty(I.cal, "Les dates du voyage ne sont pas encore fixées", "Renseignez le départ et le retour : un jour sera créé pour chaque date du voyage.", `<a class="btn btn-primary" href="#/reglages">Fixer les dates</a>`)}</div>`;
+    return `<div class="page"><div class="page-head"><h1>Programme</h1><button type="button" class="icon-btn" data-act="search" aria-label="Rechercher">${I.search}</button><a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a></div>${empty(I.cal, "Les dates du voyage ne sont pas encore fixées", "Renseignez le départ et le retour : un jour sera créé pour chaque date du voyage.", `<a class="btn btn-primary" href="#/reglages">Fixer les dates</a>`)}</div>`;
   let day = isISO(arg) ? arg : ui.day && days.includes(ui.day) ? ui.day : days.includes(today) ? today : days[0];
   ui.day = day;
   const idx = days.indexOf(day);
@@ -176,6 +178,7 @@ export function renderProgramme(ctx, arg) {
   ].sort((a, b) => a.t.localeCompare(b.t) || (a.timed ? 1 : -1));
 
   const itemCard = (it, timed) => `<div class="it ${timed ? "timed" : ""} ${it.done ? "done" : ""}">
+      <span class="it-grip" data-grip="${esc(it.id)}" aria-hidden="true" title="Tirer pour déplacer">${I.grip}</span>
       <input type="checkbox" class="chk" data-act="itemToggle" data-id="${esc(it.id)}" ${it.done ? "checked" : ""} aria-label="Fait">
       <div class="grow"><strong>${esc(it.title)}</strong><span class="it-links">${extLink(mapsLink(it), "Google Maps")}${hasGeo(it) ? grabBtn(it) : ""}${it.placeId ? `<button type="button" class="link" data-act="driver" data-col="items" data-id="${esc(it.id)}">Chauffeur</button>` : ""}</span></div>
       <button type="button" class="icon-btn sm" data-act="itemEdit" data-id="${esc(it.id)}" aria-label="Modifier">${I.edit}</button></div>`;
@@ -184,14 +187,14 @@ export function renderProgramme(ctx, arg) {
     <div class="page-head"><div class="prog-head">
       <span class="kicker">${idx >= 0 ? `Jour ${idx + 1} · ` : ""}${esc(fmtDayLong(day))}</span>
       <h1>${esc(st ? st.name : "Journée")}</h1>
-    </div><div class="row gap-s">${presenceHtml(ctx, 28)}<a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a></div></div>
-    <div class="pills" id="pills">${days.map((k, i) => `<a href="#/programme/${k}" class="pill ${k === day ? "active" : ""} ${k === today ? "is-today" : ""}" ${k === day ? 'aria-current="date"' : ""}>J${i + 1}<small>${esc(fmtShort(k))}</small></a>`).join("")}</div>
+    </div><div class="row gap-s">${presenceHtml(ctx, 28)}<button type="button" class="icon-btn" data-act="search" aria-label="Rechercher">${I.search}</button><a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a></div></div>
+    <div class="pills" id="pills">${days.map((k, i) => `<a href="#/programme/${k}" data-drop-date="${k}" class="pill ${k === day ? "active" : ""} ${k === today ? "is-today" : ""}" ${k === day ? 'aria-current="date"' : ""}>J${i + 1}<small>${esc(fmtShort(k))}</small></a>`).join("")}</div>
     ${st ? `<div class="wx-day">${wxSlot(st, day, "big")}</div>` : ""}
     ${trs.map((t) => `<div class="tr-mini">${KIND_ICON[t.kind] || I.pin}<span class="grow"><strong>${esc(t.from)} → ${esc(t.to)}</strong>${t.time ? ` · ${esc(t.time)}` : ""}${t.ref ? ` · ${esc(t.ref)}` : ""}</span><span class="status ${t.booked ? "st-done" : "st-warn"}">${t.booked ? "Réservé" : "À réserver"}</span></div>${adviceHtml(t, ctx.s)}`).join("")}
     <div class="timeline">
       ${rows.map((r) => r.timed
         ? `<div class="tl-row"><span class="tl-t accent">${esc(r.timed.time || "")}</span>${itemCard(r.timed, true)}</div>`
-        : `<div class="tl-row"><span class="tl-t">${r.slot.label}</span><div class="tl-col">${r.items.map((it) => itemCard(it)).join("")}
+        : `<div class="tl-row" data-drop-slot="${r.slot.id}"><span class="tl-t">${r.slot.label}</span><div class="tl-col">${r.items.map((it) => itemCard(it)).join("")}
             ${r.items.length ? "" : `<button type="button" class="it add" data-act="itemAdd" data-date="${day}" data-slot="${r.slot.id}">+ Ajouter</button>`}</div></div>`).join("")}
       <div class="tl-row"><span class="tl-t"></span><div class="row wrap gap-s">
         <button type="button" class="btn btn-ghost btn-sm" data-act="itemAdd" data-date="${day}" data-slot="heure">${I.clock} Ajouter un créneau horaire</button>

@@ -4,13 +4,24 @@ import { sectionHead } from "./parts.js";
 
 export const APP = {
   name: "DiThoi",
-  version: "0.7.0", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
+  version: "0.8.0", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
   // Même adresse que l'app : le manifeste et les fichiers sont publiés ensemble par GitHub Pages
   manifestUrl: new URL("../version.json", import.meta.url).href,
 };
 
 // Entrée la plus récente EN PREMIER
 export const CHANGELOG = [
+  {
+    version: "0.8.0", date: "2026-12-07", type: "fonctionnalité",
+    changes: [
+      "Bandeau « Hors ligne » avec le nombre d'ajouts en attente d'envoi",
+      "Recherche globale : la loupe en haut retrouve une activité, un lieu, un vol, un document…",
+      "Déplacer une activité en la tirant par sa poignée, vers un autre moment ou un autre jour",
+      "Sauvegardes : copie automatique chaque semaine, restauration depuis le Menu ou un fichier",
+      "Version ordinateur : barre latérale, carte toujours visible, pages à droite",
+      "Guide de démarrage en 3 écrans, écrans vides plus accueillants, messages d'erreur plus clairs",
+    ],
+  },
   {
     version: "0.7.0", date: "2026-12-07", type: "fonctionnalité",
     changes: [

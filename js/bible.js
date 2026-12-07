@@ -77,7 +77,7 @@ export function renderBible(ctx) {
   const links = [...(d.links || [])].sort((a, b) => (a.category || "").localeCompare(b.category || "") || (a.title || "").localeCompare(b.title || ""));
 
   return `<div class="page bible">
-    <div class="page-head"><h1>La Bible</h1><div class="row gap-s">${presenceHtml(ctx, 28)}<a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a></div></div>
+    <div class="page-head"><h1>La Bible</h1><div class="row gap-s">${presenceHtml(ctx, 28)}<button type="button" class="icon-btn" data-act="search" aria-label="Rechercher">${I.search}</button><a class="icon-btn" href="#/reglages" aria-label="Menu">${I.gear}</a></div></div>
 
     <section class="card conv">
       ${sectionHead("Convertisseur")}

@@ -9,7 +9,9 @@ import { initPresence } from "./presence.js";
 import { initGeo } from "./geo.js";
 import { initVersionCheck } from "./version.js";
 import { countdownActions, syncTicker } from "./countdown.js";
-import { every } from "./lifecycle.js";
+import { every, debounce } from "./lifecycle.js";
+import { initNet } from "./net.js";
+import { initDrag } from "./drag.js";
 import { fillWeather } from "./weather.js";
 const idle = (fn) => (window.requestIdleCallback || ((cb) => setTimeout(cb, 300)))(fn);
 import { driverActions, openDriver, canDrive } from "./driver.js";
@@ -31,7 +33,7 @@ const ctx = {
 // Actions qui modifient les données : refusées aux invités en lecture seule
 const EDIT_ACTS = new Set(["checkin", "docDel", "expAdd", "expEdit", "ideaAdd", "ideaEdit", "ideaPlan", "itemAdd", "itemEdit", "itemToggle",
   "linkAdd", "linkEdit", "notifKind", "notifOn", "notifOff", "rateUpdate", "settingsEdit", "sharePublish", "shareStop", "stopAdd", "stopEdit",
-  "taskAdd", "taskEdit", "taskToggle", "trAdd", "trEdit", "trCheckin"]);
+  "taskAdd", "taskEdit", "taskToggle", "trAdd", "trEdit", "trCheckin", "backupPick", "backupRestore"]);
 const ACTIONS = { ...tripActions, ...countdownActions, ...driverActions, ...transitActions };
 
 // Chargement à la demande : seule la page d'accueil (carte + planning) est chargée au lancement.
@@ -40,6 +42,7 @@ const LAZY = {
   plan: () => import("./views-plan.js"), money: () => import("./views-money.js"), bible: () => import("./bible.js"),
   recap: () => import("./recap.js"), wrapped: () => import("./wrapped.js"), notify: () => import("./notify.js"),
   photos: () => import("./photos.js"), offline: () => import("./offline.js"),
+  search: () => import("./search.js"), backup: () => import("./backup.js"), guide: () => import("./guide.js"),
 };
 const mods = {}, loading = {};
 function load(name) {
@@ -78,8 +81,11 @@ function renderView() {
   document.body.dataset.tab = t;
   updateNav(NAV_TABS.includes(t) ? t : null);
   const isMap = t === "carte";
-  $("mapView").hidden = !isMap;
+  const wide = isWide();
+  document.body.classList.toggle("wide", wide);
+  $("mapView").hidden = !isMap && !wide;
   $("view").hidden = isMap;
+  if (wide && !isMap) renderCarte(ctx); // la carte reste affichée à gauche de la page
   // Glissement entre onglets : seule la page arrive en glissant (la carte s'affiche directement,
   // l'animer en entier est lourd pour le téléphone). Le débordement est coupé en CSS (overflow-x: clip).
   if (slideDir && !isMap && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -100,7 +106,7 @@ function renderView() {
     }
     return;
   }
-  const y = window.scrollY;
+  const y = wide ? view.scrollTop : window.scrollY;
   const need = TAB_MOD[t];
   if (need && !mods[need]) {
     // Page pas encore chargée (ouverture très rapide ou hors ligne au premier lancement)
@@ -120,7 +126,7 @@ function renderView() {
     : t === "resume" ? recap.renderResume(ctx, arg)
     : plan.renderReglages(ctx);
   view.dataset.key = key;
-  window.scrollTo(0, same ? y : 0);
+  if (wide) view.scrollTop = same ? y : 0; else window.scrollTo(0, same ? y : 0);
   if (t === "programme") afterProgramme();
   if (t === "resume") recap.afterResume(ctx);
 }
@@ -192,7 +198,7 @@ async function boot() {
       if (!ctx._inited) { ctx._inited = true; initPresence(ctx); if (!store.ro) initGeo(ctx); initVersionCheck();
         // Le reste de l'app se charge en arrière-plan, une fois la page d'accueil affichée
         idle(() => loadAll().then(() => {
-          mods.plan.autoFamily(ctx); mods.notify.refreshPush(ctx);
+          mods.plan.autoFamily(ctx); mods.notify.refreshPush(ctx); mods.backup.autoBackup(ctx); mods.guide.maybeGuide(ctx);
           mods.offline.refreshOffline(ctx.d.docs).then(() => route().tab === "avant" && render());
           document.addEventListener("visibilitychange", () => { if (!document.hidden) idle(() => mods.plan.autoFamily(ctx)); });
         }).catch(() => {}));
@@ -293,6 +299,13 @@ document.addEventListener("change", async (e) => {
 });
 
 initSheet(ctx);
+initNet(ctx);
+initDrag(ctx);
+// Grand écran : barre latérale, carte toujours visible, pages dans un panneau à droite
+const wideMQ = matchMedia("(min-width: 1024px)");
+const isWide = () => wideMQ.matches && route().tab !== "famille";
+wideMQ.addEventListener("change", () => store.me && render());
+addEventListener("resize", debounce(() => ctx.map?.invalidateSize(), 200));
 $("loginBtn").addEventListener("click", () =>
   store.signIn().catch((e) => ($("loginMsg").textContent = "Connexion impossible : " + (e.code || e.message)))
 );

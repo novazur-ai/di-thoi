@@ -32,6 +32,12 @@ export function createStore() {
 class BaseStore {
   // Invité en lecture seule : aucune écriture ne part
   get ro() { return !!this.me?.readOnly; }
+  // Écritures en attente d'envoi (sert au bandeau « Hors ligne »)
+  pending = 0;
+  w(p) {
+    this.pending++; this.onPending?.();
+    return p.catch(report).finally(() => { this.pending--; this.onPending?.(); });
+  }
   constructor() {
     this.data = emptyData();
     this.me = null;
@@ -137,7 +143,7 @@ class FirebaseStore extends BaseStore {
   // Écritures « optimistes » : l'écran se met à jour tout de suite, même hors ligne
   _addRaw(c, data) {
     const ref = this.F.doc(this.col(c));
-    this.F.setDoc(ref, data).catch(report);
+    this.w(this.F.setDoc(ref, data));
     return ref.id;
   }
   add(c, data) {
@@ -168,11 +174,11 @@ class FirebaseStore extends BaseStore {
     if (!this.me || this.ro) return;
     this.F.setDoc(this.F.doc(this.col("presence"), this.me.id), { online, at: Date.now() }).catch(() => {});
   }
-  update(c, id, patch) { if (this.ro) return; this.F.updateDoc(this.F.doc(this.col(c), id), patch).catch(report); }
+  update(c, id, patch) { if (this.ro) return; this.w(this.F.updateDoc(this.F.doc(this.col(c), id), patch)); }
   // Remet un élément supprimé (bouton « Annuler »), avec le même identifiant
-  restore(c, x) { if (this.ro) return; const { id, ...rest } = x; this.F.setDoc(this.F.doc(this.col(c), id), rest).catch(report); }
-  remove(c, id) { if (this.ro) return; this.F.deleteDoc(this.F.doc(this.col(c), id)).catch(report); }
-  saveSettings(patch) { if (this.ro) return Promise.resolve(); return this.F.setDoc(this.tripDoc(), { settings: patch }, { merge: true }).catch(report); }
+  restore(c, x) { if (this.ro) return; const { id, ...rest } = x; this.w(this.F.setDoc(this.F.doc(this.col(c), id), rest)); }
+  remove(c, id) { if (this.ro) return; this.w(this.F.deleteDoc(this.F.doc(this.col(c), id))); }
+  saveSettings(patch) { if (this.ro) return Promise.resolve(); return this.w(this.F.setDoc(this.tripDoc(), { settings: patch }, { merge: true })); }
 
   async upload(path, blob) {
     if (this.ro) throw new Error("Accès en lecture seule");
@@ -192,9 +198,11 @@ class FirebaseStore extends BaseStore {
 
 function report(e) {
   console.error(e);
-  import("./ui.js").then(({ toast }) =>
-    toast(e?.code === "permission-denied" ? "Accès refusé par Firebase (vérifiez les règles)." : "Erreur d'enregistrement : " + (e?.message || e))
-  );
+  if (e?.code === "unavailable") return; // hors ligne : l'envoi repartira tout seul
+  const msg = e?.code === "permission-denied" ? "Modification refusée : ce compte n'a pas le droit de modifier le voyage."
+    : e?.code === "resource-exhausted" ? "Limite Firebase atteinte pour aujourd'hui. Réessayez plus tard."
+    : "Enregistrement impossible : " + (e?.message || e);
+  import("./ui.js").then(({ toast }) => toast(msg, 6000));
 }
 
 // =====================================================================
@@ -269,7 +277,7 @@ class DemoStore extends BaseStore {
     if (x) Object.assign(x, patch);
     this.commit();
   }
-  restore(c, x) { if (this.ro) return; this.data[c].push(x); this.commit(); }
+  restore(c, x) { if (this.ro) return; this.data[c] = this.data[c].filter((d) => d.id !== x.id); this.data[c].push(x); this.commit(); }
   remove(c, id) {
     if (this.ro) return;
     this.data[c] = this.data[c].filter((d) => d.id !== id);
