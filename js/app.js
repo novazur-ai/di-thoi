@@ -33,7 +33,7 @@ const ctx = {
 // Actions qui modifient les données : refusées aux invités en lecture seule
 const EDIT_ACTS = new Set(["checkin", "docDel", "expAdd", "expEdit", "ideaAdd", "ideaEdit", "ideaPlan", "itemAdd", "itemEdit", "itemToggle",
   "linkAdd", "linkEdit", "notifKind", "notifOn", "notifOff", "rateUpdate", "settingsEdit", "sharePublish", "shareStop", "stopAdd", "stopEdit",
-  "taskAdd", "taskEdit", "taskToggle", "trAdd", "trEdit", "trCheckin", "backupPick", "backupRestore"]);
+  "taskAdd", "taskEdit", "taskToggle", "trAdd", "trEdit", "trCheckin", "backupPick", "backupRestore", "inboxCheck", "inboxKey"]);
 const ACTIONS = { ...tripActions, ...countdownActions, ...driverActions, ...transitActions };
 
 // Chargement à la demande : seule la page d'accueil (carte + planning) est chargée au lancement.
@@ -42,7 +42,7 @@ const LAZY = {
   plan: () => import("./views-plan.js"), money: () => import("./views-money.js"), bible: () => import("./bible.js"),
   recap: () => import("./recap.js"), wrapped: () => import("./wrapped.js"), notify: () => import("./notify.js"),
   photos: () => import("./photos.js"), offline: () => import("./offline.js"),
-  search: () => import("./search.js"), backup: () => import("./backup.js"), guide: () => import("./guide.js"),
+  inbox: () => import("./inbox.js"), search: () => import("./search.js"), backup: () => import("./backup.js"), guide: () => import("./guide.js"),
 };
 const mods = {}, loading = {};
 function load(name) {
@@ -199,6 +199,7 @@ async function boot() {
         // Le reste de l'app se charge en arrière-plan, une fois la page d'accueil affichée
         idle(() => loadAll().then(() => {
           mods.plan.autoFamily(ctx); mods.notify.refreshPush(ctx); mods.backup.autoBackup(ctx); mods.guide.maybeGuide(ctx);
+          setTimeout(() => mods.inbox.checkInbox(ctx), 2500);
           mods.offline.refreshOffline(ctx.d.docs).then(() => route().tab === "avant" && render());
           document.addEventListener("visibilitychange", () => { if (!document.hidden) idle(() => mods.plan.autoFamily(ctx)); });
         }).catch(() => {}));

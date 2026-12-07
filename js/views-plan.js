@@ -10,6 +10,7 @@ import { docState, openDoc } from "./offline.js";
 import { stopSummaryHtml } from "./weather.js";
 import { notifSectionHtml } from "./notify.js";
 import { backupSectionHtml } from "./backup.js";
+import { inboxSectionHtml } from "./inbox.js";
 import { boardingPass, clocksHtml } from "./countdown.js";
 import { DEFAULT_MARGIN_INTL, DEFAULT_MARGIN_DOM, DEFAULT_TO_AIRPORT } from "./transit.js";
 
@@ -229,6 +230,7 @@ export function renderReglages(ctx) {
       ${store.ro ? `<p class="ro-note">👀 Accès en lecture seule : vous pouvez tout consulter, mais pas modifier.</p>` : ""}
       ${store.mode === "firebase" ? `<button type="button" class="btn btn-ghost btn-sm danger" data-act="logout">Se déconnecter</button>` : ""}</section>
     ${notifSectionHtml(ctx)}
+    ${inboxSectionHtml(ctx)}
     <section class="card">${sectionHead("Aide")}<button type="button" class="btn btn-soft btn-sm" data-act="guide">Revoir le guide de démarrage</button></section>
     ${versionSectionHtml()}
     <p class="credits small muted">Fonds de carte © Stadia Maps, © Stamen Design, © MapTiler, © OpenStreetMap · Recherche de lieux : Google, Nominatim (OpenStreetMap) · Taux : <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a> · Image du trajet : Natural Earth · Météo : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC-BY 4.0) · Police du livre : Bricolage Grotesque (OFL).</p>
@@ -303,7 +305,7 @@ export const settingsActions = {
     catch { document.querySelector(".share-box input")?.select(); toast("Sélectionnez le lien et copiez-le."); }
   },
   exportJson: (ctx) => {
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...ctx.d }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...ctx.d, settings: { ...ctx.s, inbox: undefined } }, null, 2)], { type: "application/json" });
     download(blob, `di-thoi-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`);
   },
   logout: async (ctx) => {

@@ -48,13 +48,16 @@ function parse(obj) {
 async function applyAdd(ctx, snap) {
   const n = count(snap);
   const ok = await confirmBox(`Ajouter « ${snap.title || "ces éléments"} » au voyage ? ${n} élément${n > 1 ? "s" : ""}${Object.keys(snap.settings).length ? " et les dates du voyage" : ""}. Rien n'est supprimé.`, "Ajouter");
-  if (!ok) return;
+  if (!ok) return false;
   keep(ctx, "avant restauration");
   for (const c of COLS) for (const x of snap.data[c]) ctx.store.restore(c, { ...x, by: x.by || ctx.store.me.id, createdAt: x.createdAt || Date.now() });
   if (Object.keys(snap.settings).length) ctx.store.saveSettings(snap.settings);
   toast("Ajouté au voyage ✓", 4000);
   ctx.render();
+  return true;
 }
+// Utilisé par la boîte de réception (envois de Claude)
+export const importObject = (ctx, obj) => applyAdd(ctx, parse(obj));
 
 async function apply(ctx, snap) {
   if (snap.add) return applyAdd(ctx, snap);
