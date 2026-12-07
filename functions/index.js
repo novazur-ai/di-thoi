@@ -90,7 +90,7 @@ exports.notifications = onSchedule({ schedule: "every 10 minutes", timeZone: TZ_
   const trs = await trip.collection("transports").where("kind", "==", "vol").get();
   for (const d of trs.docs) {
     const t = d.data();
-    if (!t.date || !/^\d{2}:\d{2}$/.test(t.time || "")) continue;
+    if (t.connection || !t.date || !/^\d{2}:\d{2}$/.test(t.time || "")) continue; // correspondance : pas de rappel
     const tz = t.segment === "aller" || t.segment === "approche" ? TZ_HOME : TZ_TRIP;
     const eve = zonedEpoch(addDays(t.date, -1), "18:00", tz);
     if (now >= eve && now < eve + WINDOW) {

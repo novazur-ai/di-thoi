@@ -10,7 +10,7 @@ const toMin = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + 
 const fmt = (n) => { const v = ((n % 1440) + 1440) % 1440; return `${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`; };
 
 export function leaveInfo(t, s = {}) {
-  if (t.kind !== "vol" || !/^\d{2}:\d{2}$/.test(t.time || "")) return null;
+  if (t.kind !== "vol" || t.connection || !/^\d{2}:\d{2}$/.test(t.time || "")) return null; // pas de conseil pour une correspondance
   const intl = t.segment === "aller" || t.segment === "retour";
   const margin = +(intl ? s.marginIntl ?? DEFAULT_MARGIN_INTL : s.marginDomestic ?? DEFAULT_MARGIN_DOM);
   const travel = +(t.toAirportMin ?? DEFAULT_TO_AIRPORT);
@@ -27,7 +27,7 @@ export function adviceHtml(t, s) {
       ${checkinBtn(t)}</div>`;
 }
 
-const checkinBtn = (t) => t.kind !== "vol" ? "" : t.checkedIn
+const checkinBtn = (t) => t.kind !== "vol" || t.connection ? "" : t.checkedIn
   ? `<button type="button" class="chip ok" data-act="trCheckin" data-id="${esc(t.id)}" aria-pressed="true">${I.check} Enregistré</button>`
   : `<button type="button" class="chip warn" data-act="trCheckin" data-id="${esc(t.id)}" aria-pressed="false">Enregistrement à faire</button>`;
 
@@ -36,7 +36,7 @@ export function transitAlerts(ctx) {
   const { d, s, today } = ctx;
   const tomorrow = addDays(today, 1);
   const now = new Date().toTimeString().slice(0, 5);
-  const flights = d.transports.filter((t) => t.kind === "vol" && t.date);
+  const flights = d.transports.filter((t) => t.kind === "vol" && t.date && !t.connection);
   const todays = flights.filter((t) => t.date === today && (!t.time || t.time >= now));
   const tom = flights.filter((t) => t.date === tomorrow);
   const card = (t, when) => {

@@ -829,3 +829,4 @@ body.dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; 
   body.wide #offbar { left: var(--side); }
   body.wide #toast, body.wide .update-fab { left: calc(var(--side) + (100% - var(--side)) / 2); }
 }
+.mylink small.pre { white-space: pre-line; }

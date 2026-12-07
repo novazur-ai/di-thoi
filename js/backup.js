@@ -41,10 +41,23 @@ function parse(obj) {
   for (const c of COLS) data[c] = (Array.isArray(src[c]) ? src[c] : []).filter((x) => x && typeof x.id === "string");
   const st = obj.settings || src.settings || {}, settings = {};
   for (const k of SETTINGS) if (st[k] != null) settings[k] = st[k];
-  return { at: obj.at || Date.parse(obj.exportedAt) || Date.now(), data, settings };
+  return { at: obj.at || Date.parse(obj.exportedAt) || Date.now(), data, settings, add: obj.mode === "ajout", title: String(obj.title || "") };
+}
+
+// Fichier d'ajout : complète le voyage sans rien supprimer (un élément déjà présent est mis à jour)
+async function applyAdd(ctx, snap) {
+  const n = count(snap);
+  const ok = await confirmBox(`Ajouter « ${snap.title || "ces éléments"} » au voyage ? ${n} élément${n > 1 ? "s" : ""}${Object.keys(snap.settings).length ? " et les dates du voyage" : ""}. Rien n'est supprimé.`, "Ajouter");
+  if (!ok) return;
+  keep(ctx, "avant restauration");
+  for (const c of COLS) for (const x of snap.data[c]) ctx.store.restore(c, { ...x, by: x.by || ctx.store.me.id, createdAt: x.createdAt || Date.now() });
+  if (Object.keys(snap.settings).length) ctx.store.saveSettings(snap.settings);
+  toast("Ajouté au voyage ✓", 4000);
+  ctx.render();
 }
 
 async function apply(ctx, snap) {
+  if (snap.add) return applyAdd(ctx, snap);
   const when = new Date(snap.at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
   const ok = await confirmBox(`Restaurer la sauvegarde du ${when} ? Elle contient ${snap.data.stops.length} étapes, ${snap.data.items.length} activités et ${snap.data.expenses.length} dépenses. Les textes actuels du voyage seront remplacés (photos et documents non touchés).`, "Restaurer");
   if (!ok) return;
@@ -63,7 +76,7 @@ export function backupSectionHtml(ctx) {
   if (ctx.store.ro) return "";
   const l = list();
   const fmt = (t) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + " à " + new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-  return `<button type="button" class="btn btn-soft btn-sm" data-act="backupPick">Restaurer depuis un fichier</button>
+  return `<button type="button" class="btn btn-soft btn-sm" data-act="backupPick">Importer un fichier</button>
     <p class="small muted bk-note">Une copie des textes du voyage est aussi gardée chaque semaine dans ce téléphone (5 dernières).</p>
     ${l.length ? `<ul class="bk-list">${l.map((b, i) => `<li><span class="grow"><strong>${esc(fmt(b.at))}</strong><small>${b.label === "auto" ? "Copie automatique" : "Avant une restauration"} · ${count(b)} éléments</small></span>
       <button type="button" class="btn btn-ghost btn-sm" data-act="backupRestore" data-i="${i}">Restaurer</button></li>`).join("")}</ul>` : ""}`;

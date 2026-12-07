@@ -121,6 +121,7 @@ async function trForm(ctx, x = {}) {
       { name: "ref", label: "N° de vol ou de réservation", value: x.ref },
       { name: "notes", label: "Notes", type: "textarea", value: x.notes, placeholder: "Terminal, bagages, escale…" },
       { name: "toAirportMin", label: "Trajet jusqu'à l'aéroport (min)", type: "number", value: x.toAirportMin ?? DEFAULT_TO_AIRPORT, showIf: { field: "kind", eq: "vol" }, help: "Sert à calculer l'heure de départ conseillée." },
+      { name: "connection", label: "Correspondance (même billet, sans sortir de l'aéroport)", type: "checkbox", value: x.connection, showIf: { field: "kind", eq: "vol" } },
       { name: "booked", label: "Réservé", type: "checkbox", value: x.booked },
       { name: "checkedIn", label: "Enregistrement en ligne fait", type: "checkbox", value: x.checkedIn, showIf: { field: "kind", eq: "vol" } },
     ],

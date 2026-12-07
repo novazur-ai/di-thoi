@@ -102,7 +102,8 @@ export function renderBible(ctx) {
     <section class="card">
       ${sectionHead("Nos liens et infos", addBtn("linkAdd"))}
       ${links.length ? links.map((x) => `<div class="mylink"><div class="grow">${safeUrl(x.url) ? extLink(x.url, esc(x.title), "link strong") : `<strong>${esc(x.title)}</strong>`}
-          ${x.note ? `<small>${esc(x.note)}</small>` : ""}</div>
+          ${x.note ? `<small class="pre">${esc(x.note)}</small>` : ""}</div>
+          ${x.phone ? `<a class="btn btn-soft btn-sm" href="${esc(telHref(x.phone))}">Appeler</a>` : ""}
           <button type="button" class="icon-btn sm" data-act="linkEdit" data-id="${esc(x.id)}" aria-label="Modifier">${I.edit}</button></div>`).join("")
         : '<p class="muted small">Aucun lien pour l\'instant.</p>'}
     </section>
@@ -216,6 +217,7 @@ async function linkForm(ctx, x = {}) {
     fields: [
       { name: "title", label: "Titre", required: true, value: x.title, placeholder: "Réservation hôtel Hội An" },
       { name: "url", label: "Lien (facultatif)", type: "url", value: x.url, placeholder: "https://…" },
+      { name: "phone", label: "Téléphone (facultatif)", type: "tel", value: x.phone, placeholder: "+33 1 23 45 67 89" },
       { name: "note", label: "Note", type: "textarea", value: x.note, placeholder: "Code wifi, n° de réservation, contact…" },
       { name: "category", label: "Catégorie", type: "select", value: x.category || "autre", options: LINK_CATS },
     ],

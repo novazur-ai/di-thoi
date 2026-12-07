@@ -21,9 +21,10 @@ export function zonedEpoch(date, time, tz) {
 export function departure(ctx) {
   const days = daysOfTrip(ctx.s);
   if (!days.length) return null;
-  const fl = ctx.d.transports.filter((t) => t.segment === "aller").sort((a, b) => (a.date || "9").localeCompare(b.date || "9") || (a.time || "").localeCompare(b.time || ""))[0];
+  const legs = ctx.d.transports.filter((t) => t.segment === "aller").sort((a, b) => (a.date || "9").localeCompare(b.date || "9") || (a.time || "").localeCompare(b.time || ""));
+  const fl = legs[0], last = legs[legs.length - 1]; // avec une escale : départ du 1er vol, arrivée du dernier
   const date = fl?.date || days[0];
-  return { epoch: zonedEpoch(date, fl?.time || "00:00", TZ_HOME), date, time: fl?.time || "", from: fl?.from || "", to: fl?.to || "", ref: fl?.ref || "", end: days[days.length - 1] };
+  return { epoch: zonedEpoch(date, fl?.time || "00:00", TZ_HOME), date, time: fl?.time || "", from: fl?.from || "", to: last?.to || "", ref: fl?.ref || "", end: days[days.length - 1] };
 }
 
 const parts = (ms) => {
