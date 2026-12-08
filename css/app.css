@@ -841,7 +841,10 @@ body.dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; 
 .sn-c { text-align: center; min-width: 0; }
 .sn-c strong { display: block; font-size: 18px; font-weight: 800; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sn-c small { font-variant-numeric: tabular-nums; white-space: nowrap; }
-body.ro .dh-acts button[data-act="stopEdit"] { display: none; }
+body.ro .dh-acts button[data-act="stopEdit"], body.ro button[data-act="stayEdit"].icon-btn, body.ro button[data-act="stayAdd"] { display: none; }
+.stay-add { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; border: 0; background: none; color: var(--jade); font: inherit; font-weight: 700; font-size: 13.5px; min-height: 40px; padding: 4px 0; cursor: pointer; }
+.stay-add svg { width: 16px; height: 16px; }
+.card-line .icon-btn.sm { margin-right: -8px; }
 .sn-b { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; padding: 6px 4px; border: 0; border-radius: 12px; background: none; color: var(--jade-d); font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; min-width: 0; }
 .sn-b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sn-b svg { width: 16px; height: 16px; flex-shrink: 0; }
@@ -983,6 +986,8 @@ body.ro .dh-acts button[data-act="stopEdit"] { display: none; }
 .cmp button.x { margin-left: auto; border: 0; background: none; color: var(--mut); text-decoration: underline; padding: 8px 4px; cursor: pointer; font-size: 13.5px; }
 .cmp button.x:hover { color: var(--red); }
 .cmp-note { max-width: 80ch; margin: 14px 0 0; }
+.cmp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.cmp-foot button.x { margin-left: 0; }
 @media (min-width: 640px) {
   .cmp-hotel { grid-template-columns: 92px 1fr; gap: 18px; }
   .cmp-hotel .cring { width: 92px; height: 92px; } .cmp-hotel .cring b { font-size: 30px; }

@@ -146,7 +146,8 @@ async function pageStop(g, ctx, x, i, pageNo) {
   let y = H * 0.46 + 520;
   if (x.arrive) { g.fillText(`${fmtShort(x.arrive)}${x.depart ? " → " + fmtShort(x.depart) : ""}${nights ? ` · ${nights} nuit${nights > 1 ? "s" : ""}` : ""}`, 100, y); y += 64; }
   const wx = x.lat != null && x.arrive ? cachedDay(x.lat, x.lng, x.arrive) : null;
-  if (x.hotelName) { g.fillText(`🏨 ${x.hotelName}`, 100, y); y += 64; }
+  const hn = (Array.isArray(x.stays) && x.stays.length > 1 ? x.stays.map((s) => s.hotelName).filter(Boolean).join(" · ") : x.hotelName) || "";
+  if (hn) { g.fillText(`🏨 ${hn}`, 100, y); y += 64; }
   if (wx) { g.fillText(`${wx.ic} ${wx.max}° / ${wx.min}°`, 100, y); y += 64; }
   const items = d.items.filter((it) => it.date && x.arrive && it.date >= x.arrive && (!x.depart || it.date <= x.depart)).sort((a, b) => a.date.localeCompare(b.date) || slotTime(a).localeCompare(slotTime(b)));
   y += 30; g.font = F(600, 38);

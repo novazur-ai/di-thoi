@@ -1,6 +1,6 @@
 // Comparateur d'hôtels Booking / Agoda, partagé entre les voyageurs (une fiche par hôtel dans « hotels »).
 // La logique (score, classement, liens, fenêtres côte à côte) reprend le prototype validé à l'usage.
-import { esc, sortStops, isISO, diffDays, fmtDay } from "./utils.js";
+import { esc, sortStops, isISO, diffDays, fmtDay, staysOf, stayPatch } from "./utils.js";
 import { I, toast, form } from "./ui.js";
 import { TRAVELERS } from "./config.js";
 import { trav, avatar, PAYERS } from "./parts.js";
@@ -17,13 +17,19 @@ const fr1 = (v) => v.toFixed(1).replace(".", ",");
 const pl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
 
 export const critOf = (ctx) => ({ ...DEF, ...(ctx.s.hotelCrit || {}) });
-// Une étape de l'itinéraire vue par le comparateur (la ville sert à la recherche sur les deux sites)
-const stageOf = (st, hotels) => ({
-  id: st.id, label: st.name, city: String(st.name || "").replace(/\s*\(.*?\)\s*/g, " ").trim(),
-  in: st.arrive, out: st.depart, adults: TRAVELERS.length, agodaId: st.agodaId,
-  hotels: hotels.filter((h) => h.stopId === st.id).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)),
-});
-const stagesOf = (ctx) => sortStops(ctx.d.stops).map((st) => stageOf(st, ctx.d.hotels || []));
+// Un séjour vu par le comparateur : l'étape entière, ou l'une de ses périodes si elle compte plusieurs hôtels.
+// La ville sert à la recherche sur les deux sites. Un hôtel comparé appartient au séjour dont il porte
+// l'identifiant (stayId) ; sans identifiant connu, il reste rattaché au premier séjour de l'étape.
+function stagesOfStop(st, hotels) {
+  const mine = hotels.filter((h) => h.stopId === st.id), l = staysOf(st), known = new Set(l.map((y) => y.sid));
+  return l.map((y) => ({
+    id: y.sid ? `${st.id}~${y.sid}` : st.id, stopId: st.id, sid: y.sid, idx: y.idx, count: y.count,
+    label: y.count > 1 ? `${st.name} · hôtel ${y.idx + 1}` : st.name, city: String(st.name || "").replace(/\s*\(.*?\)\s*/g, " ").trim(),
+    in: y.in, out: y.out, adults: TRAVELERS.length, agodaId: st.agodaId,
+    hotels: mine.filter((h) => (known.has(h.stayId || "") ? (h.stayId || "") === y.sid : y.idx === 0)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)),
+  }));
+}
+const stagesOf = (ctx) => sortStops(ctx.d.stops).flatMap((st) => stagesOfStop(st, ctx.d.hotels || []));
 
 const nights = (s) => (isISO(s.in) && isISO(s.out) ? Math.max(0, diffDays(s.in, s.out)) : 0);
 function dateIssue(s, today) {
@@ -121,7 +127,7 @@ function heroHtml(stages, c) {
   </section>
   <nav class="cmp-route" aria-label="Étapes du voyage">${stages.map((s) => {
     const t = picked(s, c), n = nights(s), done = t && t.h.booked;
-    return `<button type="button" data-act="cmpGo" data-s="${esc(s.id)}" class="${done ? "booked" : t ? "done" : ""}"><i>${done ? "✓" : ""}</i><span><b>${esc(s.label)}</b><small>${pl(n, "nuit")}${done ? ", réservé" : t ? ", hôtel retenu" : ""}</small></span></button>`;
+    return `<button type="button" data-act="cmpGo" data-go="${esc(s.id)}" class="${done ? "booked" : t ? "done" : ""}"><i>${done ? "✓" : ""}</i><span><b>${esc(s.label)}</b><small>${pl(n, "nuit")}${done ? ", réservé" : t ? ", hôtel retenu" : ""}</small></span></button>`;
   }).join("")}</nav>`;
 }
 
@@ -211,7 +217,7 @@ function stageHtml(s, c, today, ro) {
   const n = nights(s), aid = agodaId(s), bad = dateIssue(s, today), { rows, top } = ranked(s, c);
   const cap = c.budget * (n || 1);
   const max = Math.max(cap, ...s.hotels.flatMap((h) => [price(h, "b"), price(h, "a")]).filter((v) => v != null)) * 1.04;
-  return `<section class="cmp-stage" id="cmp-${esc(s.id)}" data-s="${esc(s.id)}">
+  return `<section class="cmp-stage" id="cmp-${esc(s.id)}" data-s="${esc(s.stopId)}" data-y="${esc(s.sid)}">
     <div class="cmp-stage-head">
       <div><h2>${esc(s.label)}</h2>
         <p class="muted small">${isISO(s.in) && isISO(s.out) ? `${esc(fmtDay(s.in))} au ${esc(fmtDay(s.out))}, ${pl(n, "nuit")}, ${pl(s.adults, "adulte")}` : "Dates à fixer dans l'itinéraire"}</p></div>
@@ -226,7 +232,9 @@ function stageHtml(s, c, today, ro) {
       <input data-f="agodaLink" placeholder="https://www.agoda.com/fr-fr/search?city=…"></div>`}
     ${rows.length ? `<div class="cmp-legend"><span>Prix total du séjour sur chaque site</span><span class="cap"><i></i>Budget : ${eur(cap)} (${c.budget} € par nuit)</span></div>` : `<p class="muted cmp-empty">Ouvrez les deux sites, repérez les hôtels qui vous plaisent, puis ajoutez-les ici pour les départager.</p>`}
     ${rows.map((row, i) => hotelHtml(row, i, s, c, top, cap, max, ro)).join("")}
-    ${ro ? "" : `<div><button type="button" class="btn btn-ghost btn-sm" data-act="cmpAdd">${I.plus} Ajouter un hôtel</button></div>`}
+    ${ro ? "" : `<div class="cmp-foot"><button type="button" class="btn btn-ghost btn-sm" data-act="cmpAdd">${I.plus} Ajouter un hôtel</button>
+      ${s.count > 1 ? `<button type="button" class="x" data-act="stayEdit" data-id="${esc(s.stopId)}" data-stay="${esc(s.sid)}">Changer les nuits de ce séjour</button>`
+        : n > 1 ? `<button type="button" class="x" data-act="stayAdd" data-id="${esc(s.stopId)}">Changer d'hôtel en cours d'étape</button>` : ""}</div>`}
   </section>`;
 }
 
@@ -302,9 +310,9 @@ function openSite(key, url, slot) {
 }
 
 const find = (ctx, el) => {
-  const sid = el.closest("[data-s]")?.dataset.s, st = ctx.d.stops.find((x) => x.id === sid);
+  const sec = el.closest("[data-s]"), st = ctx.d.stops.find((x) => x.id === sec?.dataset.s);
   if (!st) return {};
-  const s = stageOf(st, ctx.d.hotels || []), hid = el.closest("[data-h]")?.dataset.h;
+  const l = stagesOfStop(st, ctx.d.hotels || []), s = l.find((x) => x.sid === (sec.dataset.y || "")) || l[0], hid = el.closest("[data-h]")?.dataset.h;
   return { st, s, h: hid ? s.hotels.find((x) => x.id === hid) : null };
 };
 // Une date passée bloque les liens : les deux sites ignoreraient les dates
@@ -329,7 +337,7 @@ async function afterBooked(ctx, st, s, h) {
   const site = r.ready && r.site !== "Égalité" ? r.site : price(h, "b") != null ? "Booking" : "Agoda";
   const res = await form({
     title: "Réservé : " + (h.name || "hôtel"),
-    intro: `Reporter cette réservation dans l'étape ${st.name} et dans le budget ? Fermez cette fenêtre pour ne rien ajouter.`,
+    intro: `Reporter cette réservation dans l'étape ${s.label} et dans le budget ? Fermez cette fenêtre pour ne rien ajouter.`,
     fields: [
       { name: "site", label: "Réservé sur", type: "select", value: site, options: [{ value: "Booking", label: "Booking" }, { value: "Agoda", label: "Agoda" }] },
       { name: "amount", label: "Montant payé (€)", type: "number", value: r.ready ? Math.round(price(h, site === "Booking" ? "b" : "a") ?? r.best) : "" },
@@ -344,23 +352,24 @@ async function afterBooked(ctx, st, s, h) {
   const amount = +res.amount || 0;
   if (res.toBudget && amount > 0) {
     // Identifiant fixe par étape : une nouvelle réservation remplace la dépense au lieu d'en créer une seconde
-    ctx.store.restore("expenses", { id: "hotel-" + st.id, label: `Hôtel ${h.name} (${s.city})`, amount, currency: "EUR", eur: amount, rate: 1,
-      payer: res.payer, category: "hebergement", date: st.arrive || ctx.today, by: ctx.me.id, createdAt: Date.now() });
+    ctx.store.restore("expenses", { id: "hotel-" + s.id.replace("~", "-"), label: `Hôtel ${h.name} (${s.city})`, amount, currency: "EUR", eur: amount, rate: 1,
+      payer: res.payer, category: "hebergement", date: s.in || ctx.today, by: ctx.me.id, createdAt: Date.now() });
     ctx.store.logActivity("expenses", `a réservé l'hôtel ${h.name} à ${s.city} (${Math.round(amount)} €)`);
   }
   if (res.toStop) {
-    ctx.store.update("stops", st.id, { hotelName: h.name, hotelBooked: true, hotelBreakfast: !!h.pdj });
+    const cur = () => ctx.d.stops.find((x) => x.id === st.id) || st;
+    ctx.store.update("stops", st.id, stayPatch(cur(), s.sid, { hotelName: h.name, hotelBooked: true, hotelBreakfast: !!h.pdj }));
     try { // recherche Google pour la fiche illustrée (photos, adresse, « Y aller »)
       const { firstPlace } = await import("./places.js");
       const p = await firstPlace(`${h.name} ${s.city}`);
-      if (p?.placeId) ctx.store.update("stops", st.id, { hotelMapsUrl: p.mapsUrl || "", hotelLat: p.lat, hotelLng: p.lng, hotelPlaceId: p.placeId || "", hotelAddress: p.address || "", hotelAddrVi: "" });
+      if (p?.placeId) ctx.store.update("stops", st.id, stayPatch(cur(), s.sid, { hotelMapsUrl: p.mapsUrl || "", hotelLat: p.lat, hotelLng: p.lng, hotelPlaceId: p.placeId || "", hotelAddress: p.address || "", hotelAddrVi: "", hotelNameVi: "" }));
     } catch (e) { console.warn(e); }
   }
   toast([res.toStop && "étape", res.toBudget && amount > 0 && "budget"].filter(Boolean).length ? "Réservation reportée ✓" : "Hôtel marqué réservé ✓", 4000);
 }
 
 export const cmpActions = {
-  cmpGo: (ctx, el) => document.getElementById("cmp-" + el.dataset.s)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }),
+  cmpGo: (ctx, el) => document.getElementById("cmp-" + el.dataset.go)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }),
   cmpBoth: (ctx, el) => openStage(ctx, el, "both"),
   cmpBk: (ctx, el) => openStage(ctx, el, "bk"),
   cmpAg: (ctx, el) => openStage(ctx, el, "ag"),
@@ -373,8 +382,8 @@ export const cmpActions = {
     try { navigator.clipboard.writeText(h.name).then(() => tell(true), () => tell(false)); } catch { tell(false); }
   },
   cmpAdd: (ctx, el) => {
-    const sid = el.closest("[data-s]")?.dataset.s; if (!sid) return;
-    const id = ctx.store.add("hotels", { stopId: sid, name: "", pb: "", pa: "", nb: "", na: "", pdj: false, annul: false, fb: false, fa: false, zone: "", coeur: 0, lb: "", la: "", pick: false, booked: false });
+    const sec = el.closest("[data-s]"), sid = sec?.dataset.s; if (!sid) return;
+    const id = ctx.store.add("hotels", { stopId: sid, stayId: sec.dataset.y || "", name: "", pb: "", pa: "", nb: "", na: "", pdj: false, annul: false, fb: false, fa: false, zone: "", coeur: 0, lb: "", la: "", pick: false, booked: false });
     if (!id) return;
     openSet.add(id);
     const t0 = Date.now(), tick = () => { const i = document.querySelector(`[data-h="${CSS.escape(id)}"] [data-f=name]`); if (i) i.focus(); else if (Date.now() - t0 < 2000) setTimeout(tick, 60); };

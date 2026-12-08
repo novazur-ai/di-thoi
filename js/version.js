@@ -4,13 +4,21 @@ import { sectionHead } from "./parts.js";
 
 export const APP = {
   name: "DiThoi",
-  version: "0.13.3", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
+  version: "0.14.0", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
   // Même adresse que l'app : le manifeste et les fichiers sont publiés ensemble par GitHub Pages
   manifestUrl: new URL("../version.json", import.meta.url).href,
 };
 
 // Entrée la plus récente EN PREMIER
 export const CHANGELOG = [
+  {
+    version: "0.14.0", date: "2026-12-08", type: "fonctionnalité",
+    changes: [
+      "Plusieurs hôtels sur une même étape : « Autre hôtel sur cette étape » répartit les nuits, chaque hôtel a sa fiche, ses dates et son crayon",
+      "Page Hôtels : une étape découpée est comparée séjour par séjour, avec ses propres dates et son hôtel réservé",
+      "« Hôtel ce soir » et « Montrer au chauffeur » suivent l'hôtel de la nuit",
+    ],
+  },
   {
     version: "0.13.3", date: "2026-12-08", type: "mineur",
     changes: ["Itinéraire : le titre du panneau d'une étape affiche sur une ligne l'étape précédente, le nom avec ses dates et ses nuits, et l'étape suivante"],

@@ -9,7 +9,7 @@ const text = (x) => Object.values(x).filter((v) => typeof v === "string" && !/^h
 
 const GROUPS = [
   { col: "items", label: "Activités", title: (x) => x.title, sub: (x) => [x.date && fmtShort(x.date), x.place].filter(Boolean).join(" · "), href: (x) => `#/programme/${x.date || ""}` },
-  { col: "stops", label: "Étapes", title: (x) => x.name, sub: (x) => x.hotelName || "", href: () => "#/carte", stop: true },
+  { col: "stops", label: "Étapes", title: (x) => x.name, sub: (x) => (Array.isArray(x.stays) && x.stays.length > 1 ? x.stays.map((y) => y.hotelName).filter(Boolean).join(" · ") : x.hotelName) || "", href: () => "#/carte", stop: true },
   { col: "ideas", label: "Idées", title: (x) => x.title, sub: (x) => x.place || "", href: () => "#/avant" },
   { col: "transports", label: "Trajets", title: (x) => `${x.from || "?"} → ${x.to || "?"}`, sub: (x) => [x.date && fmtShort(x.date), x.time, x.ref].filter(Boolean).join(" · "), href: (x) => (x.date ? `#/programme/${x.date}` : "#/avant") },
   { col: "docs", label: "Documents", title: (x) => x.name, sub: () => "", href: () => "#/avant" },

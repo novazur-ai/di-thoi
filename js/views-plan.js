@@ -1,6 +1,6 @@
 // Écrans « Avant de partir » et « Réglages »
 import { TRAVELERS, TZ_HOME, TZ_TRIP } from "./config.js";
-import { esc, sortStops, daysOfTrip, diffDays, fmtShort, fmtFull, fmtDayLong, fmtClock, isISO, SLOTS, safeUrl, mapsLink, eur, uid, download } from "./utils.js";
+import { esc, staysOf, sortStops, daysOfTrip, diffDays, fmtShort, fmtFull, fmtDayLong, fmtClock, isISO, SLOTS, safeUrl, mapsLink, eur, uid, download } from "./utils.js";
 import { I, KIND_ICON, form, toast, confirmBox } from "./ui.js";
 import { trav, stopDates, extLink, uploadBtn, empty, sectionHead, addBtn, avatar } from "./parts.js";
 import { itemForm } from "./views-trip.js";
@@ -58,8 +58,8 @@ export function renderAvant(ctx) {
   // --- Hébergements (tirés des étapes)
   const stops = sortStops(d.stops);
   const hotelHtml = stops.length
-    ? stops.map((x) => `<button type="button" class="tr" data-act="stopEdit" data-id="${esc(x.id)}"><span class="tr-ic">${I.home}</span>
-        <span class="grow"><strong>${esc(x.hotelName || x.name)}</strong><small>${esc(x.name)} · ${esc(stopDates(x))}</small></span>
+    ? stops.flatMap(staysOf).map((x) => `<button type="button" class="tr" data-act="stayEdit" data-id="${esc(x.id)}" data-stay="${esc(x.sid)}"><span class="tr-ic">${I.home}</span>
+        <span class="grow"><strong>${esc(x.hotelName || x.name)}</strong><small>${esc(x.name)} · ${esc(stopDates({ arrive: x.in, depart: x.out }))}</small></span>
         <span class="status ${x.hotelBooked ? "st-done" : "st-warn"}">${x.hotelBooked ? "Réservé" : "À réserver"}</span></button>`).join("")
     : `<p class="muted">Les hébergements se renseignent dans chaque étape (onglet Carte).</p>`;
 
@@ -192,7 +192,7 @@ export const planActions = {
 //  RÉGLAGES
 // =====================================================================
 // Tuile « Hôtels » : étapes dont l'hôtel est réservé dans le comparateur
-const hotelsLine = (ctx) => `${ctx.d.stops.filter((s) => (ctx.d.hotels || []).some((h) => h.stopId === s.id && h.booked)).length}/${ctx.d.stops.length} réservés`;
+const hotelsLine = (ctx) => { const l = ctx.d.stops.flatMap(staysOf); return `${l.filter((y) => y.hotelBooked).length}/${l.length} réservés`; };
 export function renderReglages(ctx) {
   const { s, store, me } = ctx;
   const share = s.share || {};

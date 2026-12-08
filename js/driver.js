@@ -1,5 +1,5 @@
 // Carte « Montrer au chauffeur » : l'adresse en grand, en vietnamien, lisible et prononçable.
-import { esc, hasGeo, mapsLink } from "./utils.js";
+import { esc, hasGeo, mapsLink, staysOf, stayPatch } from "./utils.js";
 import { I } from "./ui.js";
 import { grabBtn, extLink } from "./parts.js";
 import { overlay } from "./countdown.js";
@@ -9,13 +9,14 @@ import { speak } from "./voice.js";
 const ASK_VI = "Làm ơn chở tôi đến địa chỉ này.";
 
 // Ce qu'on montre, selon qu'il s'agit de l'hôtel d'une étape ou du lieu d'une activité
-function target(ctx, col, id) {
+function target(ctx, col, id, sid = "") {
   if (col === "stops") {
-    const x = ctx.d.stops.find((s) => s.id === id);
-    if (!x) return null;
+    const st = ctx.d.stops.find((s) => s.id === id);
+    if (!st) return null;
+    const l = staysOf(st), x = l.find((y) => y.sid === sid) || l[0]; // l'hôtel du séjour demandé
     return { col, id, name: x.hotelName || x.name, placeId: x.hotelPlaceId || "", address: x.hotelAddress || "", city: x.name,
       nameVi: x.hotelNameVi, addrVi: x.hotelAddrVi, geo: hasGeo({ lat: x.hotelLat, lng: x.hotelLng }) ? { lat: x.hotelLat, lng: x.hotelLng } : null,
-      maps: { mapsUrl: x.hotelMapsUrl, placeId: x.hotelPlaceId, name: `${x.hotelName || ""} ${x.name}` }, save: (v) => ({ hotelNameVi: v.name, hotelAddrVi: v.address }) };
+      maps: { mapsUrl: x.hotelMapsUrl, placeId: x.hotelPlaceId, name: `${x.hotelName || ""} ${x.name}` }, save: (v) => stayPatch(ctx.d.stops.find((s) => s.id === id) || st, x.sid, { hotelNameVi: v.name, hotelAddrVi: v.address }) };
   }
   const x = ctx.d.items.find((s) => s.id === id);
   if (!x) return null;
@@ -25,8 +26,8 @@ function target(ctx, col, id) {
 
 export const canDrive = (o) => !!(o && (o.hotelPlaceId || o.hotelAddress || o.placeId));
 
-export function openDriver(ctx, col, id) {
-  const t = target(ctx, col, id);
+export function openDriver(ctx, col, id, sid = "") {
+  const t = target(ctx, col, id, sid);
   if (!t) return;
   const addr = t.addrVi || t.address || t.city;
   const { el } = overlay(`<div class="driver">
@@ -58,4 +59,4 @@ export function openDriver(ctx, col, id) {
   }
 }
 
-export const driverActions = { driver: (ctx, el) => openDriver(ctx, el.dataset.col, el.dataset.id) };
+export const driverActions = { driver: (ctx, el) => openDriver(ctx, el.dataset.col, el.dataset.id, el.dataset.stay || "") };

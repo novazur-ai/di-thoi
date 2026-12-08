@@ -33,7 +33,7 @@ const ctx = {
 // Actions qui modifient les données : refusées aux invités en lecture seule
 const EDIT_ACTS = new Set(["checkin", "docDel", "expAdd", "expEdit", "ideaAdd", "ideaEdit", "ideaPlan", "itemAdd", "itemEdit", "itemToggle",
   "linkAdd", "linkEdit", "notifKind", "notifOn", "notifOff", "rateUpdate", "settingsEdit", "sharePublish", "shareStop", "stopAdd", "stopEdit",
-  "taskAdd", "taskEdit", "taskToggle", "trAdd", "trEdit", "trCheckin", "backupPick", "backupRestore", "inboxCheck", "inboxKey", "cmpAdd", "cmpPick", "cmpBook", "cmpDel"]);
+  "taskAdd", "taskEdit", "taskToggle", "trAdd", "trEdit", "trCheckin", "backupPick", "backupRestore", "inboxCheck", "inboxKey", "cmpAdd", "cmpPick", "cmpBook", "cmpDel", "stayEdit", "stayAdd"]);
 const ACTIONS = { ...tripActions, ...countdownActions, ...driverActions, ...transitActions };
 
 // Chargement à la demande : seule la page d'accueil (carte + planning) est chargée au lancement.

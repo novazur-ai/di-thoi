@@ -1,6 +1,7 @@
 // Écrans « Carte » (accueil) et « Programme »
 import { TRAVELERS } from "./config.js";
 import {
+  staysOf, stayForDate, stayPatch, rawStays, HOTEL_KEYS, uid,
   esc, sortStops, stopStatus, daysOfTrip, diffDays, fmtDayLong, fmtShort, fmtFull, mapsLink, directionsLink,
   hasGeo, SLOTS, slotTime, stopForDate, addDays, isISO,
 } from "./utils.js";
@@ -103,7 +104,7 @@ function todayCard(ctx) {
   const now = new Date().toTimeString().slice(0, 5);
   const items = d.items.filter((i) => i.date === today && !i.done).sort((a, b) => slotTime(a).localeCompare(slotTime(b)));
   const next = items.find((i) => slotTime(i) >= now) || items[0];
-  const hotelStop = st;
+  const hotelStop = st ? stayForDate(st, today) : null; // l'hôtel de ce soir, si l'étape en compte plusieurs
   return `<div class="today">
     <div class="today-k"><span class="grow">Aujourd'hui · ${esc(fmtDayLong(today))}</span>${wxSlot(st, today)}</div>
     ${clocksHtml("on-dark mini")}
@@ -115,7 +116,7 @@ function todayCard(ctx) {
       return `<div class="hotel-line">${I.home}<div class="grow"><small>Hôtel ce soir</small><strong>${esc(hotelStop.hotelName || hotelStop.name)}</strong></div>
       <a class="link strong" href="${esc(directionsLink(hg || hotelStop))}" target="_blank" rel="noopener">Y aller</a>${hg ? grabBtn(hg, "link strong") : ""}</div>
       ${new Date().getHours() >= 19 ? `<a class="btn btn-soft btn-sm full" href="#/resume/${today}">🌙 Résumé du jour</a>` : ""}
-      ${canDrive(hotelStop) ? `<button type="button" class="btn btn-white btn-sm full drv-open" data-act="driver" data-col="stops" data-id="${esc(hotelStop.id)}">${I.car} Montrer au chauffeur</button>` : ""}`;
+      ${canDrive(hotelStop) ? `<button type="button" class="btn btn-white btn-sm full drv-open" data-act="driver" data-col="stops" data-id="${esc(hotelStop.id)}" data-stay="${esc(hotelStop.sid)}">${I.car} Montrer au chauffeur</button>` : ""}`;
     })() : ""}
   </div>`;
 }
@@ -155,7 +156,7 @@ function stopDetail(ctx, x) {
   const photos = d.photos.filter((p) => p.stopId === x.id);
   const days = [];
   if (isISO(x.arrive) && isISO(x.depart)) for (let k = x.arrive; k <= x.depart; k = addDays(k, 1)) days.push(k);
-  const hotelGeo = hasGeo({ lat: x.hotelLat, lng: x.hotelLng }) ? { lat: x.hotelLat, lng: x.hotelLng } : null;
+  const stays = staysOf(x);
   // Navigation d'une étape à l'autre (flèches, ou glisser à gauche / à droite)
   const all = sortStops(d.stops), i = all.findIndex((s) => s.id === x.id), prev = all[i - 1], next = all[i + 1];
   const n = nights(x);
@@ -163,11 +164,17 @@ function stopDetail(ctx, x) {
       <span class="dh-acts">${all.length > 1 ? `<small class="dh-pos" title="Position dans le voyage">${i + 1} / ${all.length}</small>` : ""}${statusBadge(stopStatus(x, today))}
         <a class="icon-btn round" href="${esc(mapsLink(x))}" target="_blank" rel="noopener" aria-label="Ouvrir dans Google Maps" title="Google Maps">${I.map}</a>
         <button type="button" class="icon-btn round" data-act="stopEdit" data-id="${esc(x.id)}" aria-label="Modifier l'étape" title="Modifier">${I.edit}</button></span></div>
-    <div class="card-line">${I.home}<div class="grow"><small>Hébergement</small><strong>${esc(x.hotelName || "À définir")}</strong></div>
-      ${x.hotelName ? `<span class="status ${x.hotelBooked ? "st-done" : "st-warn"}">${x.hotelBooked ? "Réservé" : "À réserver"}</span>` : ""}
-      ${x.hotelName || hotelGeo ? `<a class="link strong" target="_blank" rel="noopener" href="${esc(x.hotelMapsUrl || directionsLink(hotelGeo || { hotelName: x.hotelName + " " + x.name }))}">Y aller</a>` : ""}${hotelGeo ? grabBtn(hotelGeo, "link strong") : ""}</div>
-    ${x.hotelPlaceId ? `<div class="hotel-card" data-hotel="${esc(x.hotelPlaceId)}" data-stop="${esc(x.id)}"></div>` : x.hotelName ? `<p class="muted small">${x.hotelBreakfast === true ? "Petit-déjeuner inclus. " : x.hotelBreakfast === false ? "Sans petit-déjeuner. " : ""}Pour voir les photos et les infos de l'hôtel, choisissez-le dans la recherche (Modifier).</p>` : ""}
-    ${canDrive(x) ? `<button type="button" class="btn btn-soft btn-sm full" data-act="driver" data-col="stops" data-id="${esc(x.id)}">${I.car} Montrer au chauffeur</button>` : ""}
+    ${stays.map((y) => {
+      const hg = hasGeo({ lat: y.hotelLat, lng: y.hotelLng }) ? { lat: y.hotelLat, lng: y.hotelLng } : null;
+      const when = y.count > 1 ? `Hôtel ${y.idx + 1} · ${y.in.slice(0, 7) === y.out.slice(0, 7) ? +y.in.slice(8) : fmtShort(y.in)} → ${fmtShort(y.out)} · ${y.n} nuit${y.n > 1 ? "s" : ""}` : "Hébergement";
+      return `<div class="card-line">${I.home}<div class="grow"><small>${esc(when)}</small><strong>${esc(y.hotelName || "À définir")}</strong></div>
+      ${y.hotelName ? `<span class="status ${y.hotelBooked ? "st-done" : "st-warn"}">${y.hotelBooked ? "Réservé" : "À réserver"}</span>` : ""}
+      ${y.hotelName || hg ? `<a class="link strong" target="_blank" rel="noopener" href="${esc(y.hotelMapsUrl || directionsLink(hg || { hotelName: y.hotelName + " " + x.name }))}">Y aller</a>` : ""}${hg ? grabBtn(hg, "link strong") : ""}
+      <button type="button" class="icon-btn sm" data-act="stayEdit" data-id="${esc(x.id)}" data-stay="${esc(y.sid)}" aria-label="Modifier cet hôtel">${I.edit}</button></div>
+    ${y.hotelPlaceId ? `<div class="hotel-card" data-hotel="${esc(y.hotelPlaceId)}" data-stop="${esc(x.id)}" data-stay="${esc(y.sid)}"></div>` : y.hotelName ? `<p class="muted small">${y.hotelBreakfast === true ? "Petit-déjeuner inclus. " : y.hotelBreakfast === false ? "Sans petit-déjeuner. " : ""}Pour voir les photos et les infos de l'hôtel, choisissez-le dans la recherche (crayon).</p>` : ""}
+    ${canDrive(y) ? `<button type="button" class="btn btn-soft btn-sm full" data-act="driver" data-col="stops" data-id="${esc(x.id)}" data-stay="${esc(y.sid)}">${I.car} Montrer au chauffeur</button>` : ""}`;
+    }).join("")}
+    ${stays.length < stays.reduce((a, y) => a + y.n, 0) ? `<button type="button" class="link stay-add" data-act="stayAdd" data-id="${esc(x.id)}">${I.plus} Autre hôtel sur cette étape</button>` : ""}
     ${days.length ? `<h3 class="h3">Programme</h3><div class="day-links">${days.map((k) => {
       const its = d.items.filter((i) => i.date === k).sort((a, b) => slotTime(a).localeCompare(slotTime(b)));
       return `<a class="day-link" href="#/programme/${k}"><span class="dl-d">${esc(fmtShort(k))}${wxSlot(x, k)}</span><span class="grow">${its.length ? esc(its.map((i) => i.title).join(" · ")) : '<span class="muted">Rien de prévu</span>'}</span>${I.chev}</a>`;
@@ -241,16 +248,76 @@ export function afterProgramme() {
 // =====================================================================
 const slotOptions = [...SLOTS.map((x) => ({ value: x.id, label: x.label })), { value: "heure", label: "Heure précise" }];
 
+// Champs d'hôtel tirés d'un formulaire (y = hôtel avant modification)
+const hotelData = (r, y) => ({
+  hotelName: r.hotel.name, hotelMapsUrl: r.hotel.mapsUrl, hotelLat: r.hotel.lat, hotelLng: r.hotel.lng, hotelPlaceId: r.hotel.placeId, hotelAddress: r.hotel.address || "",
+  hotelBooked: r.hotelBooked, hotelBreakfast: r.hotel.name ? !!r.hotelBreakfast : null,
+  ...(r.hotel.placeId !== y.hotelPlaceId ? { hotelAddrVi: "", hotelNameVi: "" } : {}),
+});
+
+// Un hôtel d'une étape : choix de l'hôtel, nombre de nuits si l'étape en compte plusieurs
+async function stayForm(ctx, st, sid) {
+  const l = staysOf(st), y = l.find((s) => s.sid === sid) || l[0], multi = y.count > 1;
+  const nb = multi ? l[y.idx + 1] || l[y.idx - 1] : null; // l'hôtel voisin absorbe la différence de nuits
+  const max = multi ? y.n + nb.n - 1 : y.n;
+  const r = await form({
+    title: multi ? `Hôtel ${y.idx + 1} à ${st.name}` : `Hôtel à ${st.name}`,
+    fields: [
+      { name: "hotel", label: "Hébergement", type: "place", placeholder: "Nom de l'hôtel", value: { name: y.hotelName, mapsUrl: y.hotelMapsUrl, lat: y.hotelLat, lng: y.hotelLng, placeId: y.hotelPlaceId, address: y.hotelAddress } },
+      ...(multi ? [{ name: "n", label: `Nuits dans cet hôtel (1 à ${max})`, type: "number", value: y.n, help: `Du ${fmtShort(y.in)} au ${fmtShort(y.out)} pour l'instant. L'hôtel ${nb.idx + 1} s'ajuste tout seul.` }] : []),
+      { name: "hotelBreakfast", label: "Petit-déjeuner inclus", type: "checkbox", value: y.hotelBreakfast },
+      { name: "hotelBooked", label: "Hébergement réservé", type: "checkbox", value: y.hotelBooked },
+    ],
+    deleteLabel: multi ? "Retirer cet hôtel" : "",
+  });
+  if (!r) return;
+  const cur = ctx.d.stops.find((s) => s.id === st.id) || st, raw = rawStays(cur);
+  if (r.__delete) {
+    if (!raw.length || !(await confirmBox(`Retirer l'hôtel ${y.idx + 1} de ${st.name} ? Ses nuits passent à l'hôtel voisin.`, "Retirer"))) return;
+    const keep = l.filter((s) => s.sid !== y.sid).map((s) => ({ ...raw.find((z) => z.id === s.sid), n: s.n + (s.sid === (l[y.idx - 1] || l[y.idx + 1]).sid ? y.n : 0) }));
+    const first = Object.fromEntries(HOTEL_KEYS.map((k) => [k, keep[0][k] ?? (k === "hotelBooked" ? false : k === "hotelBreakfast" ? null : "")]));
+    ctx.store.update("stops", st.id, { ...first, stays: keep.length > 1 ? keep : [] });
+    return toast("Hôtel retiré");
+  }
+  const data = hotelData(r, y);
+  if (!multi || !raw.length) return ctx.store.update("stops", st.id, data);
+  const n = Math.max(1, Math.min(max, Math.round(+r.n) || y.n));
+  if (n !== Math.round(+r.n)) toast(`Nuits ramenées à ${n} : il en faut au moins une par hôtel.`, 4000);
+  const patch = stayPatch(cur, y.sid, { ...data, n });
+  delete patch.n;
+  patch.stays = patch.stays.map((z) => (z.id === nb.sid ? { ...z, n: nb.n - (n - y.n) } : z.id === y.sid ? z : { ...z, n: l.find((s) => s.sid === z.id).n }));
+  ctx.store.update("stops", st.id, patch);
+}
+
+// Découpe l'étape : le plus long séjour cède la moitié de ses nuits à un nouvel hôtel
+function stayAdd(ctx, st) {
+  const l = staysOf(st), total = l.reduce((a, y) => a + y.n, 0);
+  if (l.length >= total) return toast("Il faut au moins une nuit par hôtel : ajoutez d'abord des nuits à l'étape.", 4500);
+  const big = l.reduce((a, y) => (y.n > a.n ? y : a)), give = Math.floor(big.n / 2), id = uid();
+  const raw = rawStays(st);
+  const base = raw.length ? raw.map((z) => ({ ...z, n: l.find((s) => s.sid === z.id).n }))
+    : [{ id: uid(), n: total, ...Object.fromEntries(HOTEL_KEYS.filter((k) => st[k] !== undefined).map((k) => [k, st[k]])) }];
+  const at = raw.length ? big.idx : 0;
+  base[at] = { ...base[at], n: base[at].n - give };
+  base.splice(at + 1, 0, { id, n: give });
+  ctx.store.update("stops", st.id, { stays: base });
+  setTimeout(() => { const cur = ctx.d.stops.find((s) => s.id === st.id); if (cur && rawStays(cur).length) stayForm(ctx, cur, id); }, 250);
+}
+
 async function stopForm(ctx, x = {}) {
+  const split = rawStays(x).length > 0;
   const r = await form({
     title: x.id ? "Modifier l'étape" : "Nouvelle étape",
+    intro: split ? "Cette étape compte plusieurs hôtels : ils se modifient un par un dans l'étape (crayon à côté de chaque hôtel)." : "",
     fields: [
       { name: "stop", label: "Ville ou lieu", type: "place", required: true, placeholder: "ex. Hội An", value: { name: x.name, mapsUrl: x.mapsUrl, lat: x.lat, lng: x.lng, placeId: x.placeId } },
       { name: "arrive", label: "Arrivée", type: "date", value: x.arrive || "" },
       { name: "depart", label: "Départ", type: "date", value: x.depart || "" },
-      { name: "hotel", label: "Hébergement", type: "place", placeholder: "Nom de l'hôtel", value: { name: x.hotelName, mapsUrl: x.hotelMapsUrl, lat: x.hotelLat, lng: x.hotelLng, placeId: x.hotelPlaceId, address: x.hotelAddress } },
-      { name: "hotelBreakfast", label: "Petit-déjeuner inclus", type: "checkbox", value: x.hotelBreakfast },
-      { name: "hotelBooked", label: "Hébergement réservé", type: "checkbox", value: x.hotelBooked },
+      ...(split ? [] : [
+        { name: "hotel", label: "Hébergement", type: "place", placeholder: "Nom de l'hôtel", value: { name: x.hotelName, mapsUrl: x.hotelMapsUrl, lat: x.hotelLat, lng: x.hotelLng, placeId: x.hotelPlaceId, address: x.hotelAddress } },
+        { name: "hotelBreakfast", label: "Petit-déjeuner inclus", type: "checkbox", value: x.hotelBreakfast },
+        { name: "hotelBooked", label: "Hébergement réservé", type: "checkbox", value: x.hotelBooked },
+      ]),
     ],
     deleteLabel: x.id ? "Supprimer l'étape" : "",
   });
@@ -263,8 +330,7 @@ async function stopForm(ctx, x = {}) {
   const data = {
     name: r.stop.name, arrive: r.arrive, depart: r.depart,
     mapsUrl: r.stop.mapsUrl, lat: r.stop.lat, lng: r.stop.lng, placeId: r.stop.placeId,
-    hotelName: r.hotel.name, hotelMapsUrl: r.hotel.mapsUrl, hotelLat: r.hotel.lat, hotelLng: r.hotel.lng, hotelPlaceId: r.hotel.placeId, hotelAddress: r.hotel.address || "", hotelBooked: r.hotelBooked, hotelBreakfast: r.hotel.name ? !!r.hotelBreakfast : null,
-    ...(r.hotel.placeId !== x.hotelPlaceId ? { hotelAddrVi: "" } : {}),
+    ...(split ? {} : hotelData(r, x)),
   };
   let id = x.id;
   if (id) ctx.store.update("stops", id, data);
@@ -382,6 +448,8 @@ export const tripActions = {
   stopClose: (ctx) => { ctx.ui.stopId = null; ctx.render(); fitTrip(ctx.map, ctx.d, fitPad()); },
   stopAdd: (ctx) => stopForm(ctx),
   stopEdit: (ctx, el) => stopForm(ctx, ctx.d.stops.find((s) => s.id === el.dataset.id)),
+  stayEdit: (ctx, el) => { const st = ctx.d.stops.find((s) => s.id === el.dataset.id); if (st) stayForm(ctx, st, el.dataset.stay || ""); },
+  stayAdd: (ctx, el) => { const st = ctx.d.stops.find((s) => s.id === el.dataset.id); if (st) stayAdd(ctx, st); },
   togglePhotos: (ctx) => { ctx.ui.showPhotos = !ctx.ui.showPhotos; ctx.render(); if (ctx.ui.showPhotos && !ctx.d.photos.some(hasGeo)) toast("Aucune photo avec position GPS pour l'instant."); },
   replay: (ctx) => {
     if (location.hash !== "#/carte") { ctx.go("#/carte"); return setTimeout(() => tripActions.replay(ctx), 400); }

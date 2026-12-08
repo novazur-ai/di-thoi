@@ -1,5 +1,5 @@
 // Fiche hôtel illustrée : il suffit de choisir l'hôtel dans la recherche Google de l'étape.
-import { esc, safeUrl } from "./utils.js";
+import { esc, safeUrl, staysOf } from "./utils.js";
 import { I } from "./ui.js";
 import { hotelDetails } from "./places.js";
 import { overlay } from "./countdown.js";
@@ -51,7 +51,8 @@ function card(h, x) {
 export function fillHotels(ctx) {
   document.querySelectorAll("[data-hotel]:not([data-done])").forEach((el) => {
     el.dataset.done = "1";
-    const x = ctx.d.stops.find((s) => s.id === el.dataset.stop) || {};
+    const st = ctx.d.stops.find((s) => s.id === el.dataset.stop), l = st ? staysOf(st) : [{}];
+    const x = l.find((y) => y.sid === (el.dataset.stay || "")) || l[0];
     if (!navigator.onLine) { el.innerHTML = `<p class="ht-src">Fiche de l'hôtel indisponible hors ligne.</p>`; return; }
     el.classList.add("loading");
     hotelDetails(el.dataset.hotel).then((h) => {

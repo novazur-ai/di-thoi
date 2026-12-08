@@ -145,3 +145,44 @@ export function grabLink(o) {
   const fallback = encodeURIComponent("https://play.google.com/store/apps/details?id=com.grabtaxi.passenger");
   return `intent://open?screenType=BOOKING&dropOffLatitude=${o.lat}&dropOffLongitude=${o.lng}#Intent;scheme=grab;package=com.grabtaxi.passenger;S.browser_fallback_url=${fallback};end`;
 }
+
+// ---------- Plusieurs hôtels sur une même étape ----------
+// Une étape garde ses champs hotel* tant qu'il n'y a qu'un hôtel. Dès qu'on la découpe, `stays`
+// liste les séjours dans l'ordre : [{ id, n (nuits), hotelName, hotelPlaceId, … }]. Les dates de
+// chaque séjour sont déduites des nuits, pour suivre un changement de dates de l'étape.
+export const HOTEL_KEYS = ["hotelName", "hotelMapsUrl", "hotelLat", "hotelLng", "hotelPlaceId", "hotelAddress", "hotelBooked", "hotelBreakfast", "hotelNameVi", "hotelAddrVi"];
+const pickHotel = (src) => Object.fromEntries(HOTEL_KEYS.filter((k) => src[k] !== undefined).map((k) => [k, src[k]]));
+export const rawStays = (s) => {
+  const raw = Array.isArray(s?.stays) ? s.stays.filter((y) => y && y.id) : [];
+  const total = isISO(s?.arrive) && isISO(s?.depart) ? Math.max(0, diffDays(s.arrive, s.depart)) : 0;
+  return raw.length >= 2 && total >= 2 ? raw.slice(0, total) : [];
+};
+// Séjours d'une étape, toujours au moins un. Chaque séjour se lit comme une étape (id, name, hotel*)
+// avec en plus : sid (identifiant du séjour, "" s'il est seul), in, out, n, idx, count.
+export function staysOf(s) {
+  const raw = rawStays(s), base = { id: s.id, name: s.name, lat: s.lat, lng: s.lng };
+  if (!raw.length) {
+    const n = isISO(s.arrive) && isISO(s.depart) ? Math.max(0, diffDays(s.arrive, s.depart)) : 0;
+    return [{ ...base, ...pickHotel(s), sid: "", in: s.arrive, out: s.depart, n, idx: 0, count: 1 }];
+  }
+  let d = s.arrive, left = diffDays(s.arrive, s.depart);
+  return raw.map((y, i) => {
+    const rest = raw.length - 1 - i;
+    const n = rest ? Math.max(1, Math.min(Math.round(+y.n) || 1, left - rest)) : left;
+    const o = { ...base, ...pickHotel(y), sid: y.id, in: d, out: addDays(d, n), n, idx: i, count: raw.length };
+    d = o.out; left -= n;
+    return o;
+  });
+}
+// Séjour de la nuit d'une date (le dernier jour de l'étape renvoie au dernier hôtel)
+export function stayForDate(s, iso) {
+  const l = staysOf(s);
+  return l.find((y) => y.in <= iso && iso < y.out) || (iso >= l[l.length - 1].out ? l[l.length - 1] : l[0]);
+}
+// Modification à envoyer à l'étape pour changer l'hôtel d'un séjour
+export function stayPatch(s, sid, patch) {
+  const raw = rawStays(s);
+  if (!raw.length || !sid) return patch;
+  const stays = raw.map((y) => (y.id === sid ? { ...y, ...patch } : y));
+  return { stays, ...(stays[0].id === sid ? patch : {}) }; // le premier hôtel reste recopié sur l'étape
+}
