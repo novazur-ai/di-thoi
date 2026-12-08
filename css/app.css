@@ -832,12 +832,15 @@ body.dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; 
 .mylink small.pre { white-space: pre-line; }
 
 /* Navigation entre étapes ouvertes */
-.stop-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; gap: 6px; margin: 2px 0 12px; }
+.stop-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); align-items: center; gap: 6px; }
+.sheet-peek.nav { display: block; }
+.sheet-handle { text-align: left; touch-action: none; }
+.dh-pos { font-weight: 700; font-variant-numeric: tabular-nums; }
 .dh-acts { display: inline-flex; align-items: center; gap: 8px; }
 .icon-btn.round { width: 40px; height: 40px; border-radius: 50%; background: var(--jade-l); color: var(--jade-d); }
 .sn-c { text-align: center; min-width: 0; }
-.sn-c strong { display: block; font-size: 15px; font-weight: 800; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sn-c small { font-variant-numeric: tabular-nums; }
+.sn-c strong { display: block; font-size: 18px; font-weight: 800; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-c small { font-variant-numeric: tabular-nums; white-space: nowrap; }
 body.ro .dh-acts button[data-act="stopEdit"] { display: none; }
 .sn-b { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; padding: 6px 4px; border: 0; border-radius: 12px; background: none; color: var(--jade-d); font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; min-width: 0; }
 .sn-b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

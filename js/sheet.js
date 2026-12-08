@@ -26,7 +26,7 @@ export function initSheet(ctx) {
   let startY = 0, startH = 0, lastY = 0, lastT = 0, vel = 0, dragging = false, moved = false;
 
   handle.addEventListener("pointerdown", (e) => {
-    if (desk()) return;
+    if (desk() || e.target.closest("[data-act]")) return; // les flèches d'étape du titre restent de simples boutons
     dragging = true; moved = false;
     startY = lastY = e.clientY; lastT = performance.now();
     startH = sheet.getBoundingClientRect().height;
