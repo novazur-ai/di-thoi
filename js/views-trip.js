@@ -153,7 +153,7 @@ function stopDetail(ctx, x) {
     <div class="card-line">${I.home}<div class="grow"><small>Hébergement</small><strong>${esc(x.hotelName || "À définir")}</strong></div>
       ${x.hotelName ? `<span class="status ${x.hotelBooked ? "st-done" : "st-warn"}">${x.hotelBooked ? "Réservé" : "À réserver"}</span>` : ""}
       ${x.hotelName || hotelGeo ? `<a class="link strong" target="_blank" rel="noopener" href="${esc(x.hotelMapsUrl || directionsLink(hotelGeo || { hotelName: x.hotelName + " " + x.name }))}">Y aller</a>` : ""}${hotelGeo ? grabBtn(hotelGeo, "link strong") : ""}</div>
-    ${x.hotelPlaceId ? `<div class="hotel-card" data-hotel="${esc(x.hotelPlaceId)}" data-stop="${esc(x.id)}"></div>` : x.hotelName ? `<p class="muted small">Pour voir les photos et les infos de l'hôtel, choisissez-le dans la recherche (Modifier).</p>` : ""}
+    ${x.hotelPlaceId ? `<div class="hotel-card" data-hotel="${esc(x.hotelPlaceId)}" data-stop="${esc(x.id)}"></div>` : x.hotelName ? `<p class="muted small">${x.hotelBreakfast === true ? "Petit-déjeuner inclus. " : x.hotelBreakfast === false ? "Sans petit-déjeuner. " : ""}Pour voir les photos et les infos de l'hôtel, choisissez-le dans la recherche (Modifier).</p>` : ""}
     ${canDrive(x) ? `<button type="button" class="btn btn-soft btn-sm full" data-act="driver" data-col="stops" data-id="${esc(x.id)}">${I.car} Montrer au chauffeur</button>` : ""}
     ${days.length ? `<h3 class="h3">Programme</h3><div class="day-links">${days.map((k) => {
       const its = d.items.filter((i) => i.date === k).sort((a, b) => slotTime(a).localeCompare(slotTime(b)));
@@ -236,7 +236,7 @@ async function stopForm(ctx, x = {}) {
       { name: "arrive", label: "Arrivée", type: "date", value: x.arrive || "" },
       { name: "depart", label: "Départ", type: "date", value: x.depart || "" },
       { name: "hotel", label: "Hébergement", type: "place", placeholder: "Nom de l'hôtel", value: { name: x.hotelName, mapsUrl: x.hotelMapsUrl, lat: x.hotelLat, lng: x.hotelLng, placeId: x.hotelPlaceId, address: x.hotelAddress } },
-      { name: "hotelTags", label: "Services à noter (facultatif)", value: x.hotelTags, placeholder: "Piscine, vue rizières, wifi…", help: "Séparés par des virgules. Google ne fournit pas ces détails." },
+      { name: "hotelBreakfast", label: "Petit-déjeuner inclus", type: "checkbox", value: x.hotelBreakfast },
       { name: "hotelBooked", label: "Hébergement réservé", type: "checkbox", value: x.hotelBooked },
     ],
     deleteLabel: x.id ? "Supprimer l'étape" : "",
@@ -250,7 +250,7 @@ async function stopForm(ctx, x = {}) {
   const data = {
     name: r.stop.name, arrive: r.arrive, depart: r.depart,
     mapsUrl: r.stop.mapsUrl, lat: r.stop.lat, lng: r.stop.lng, placeId: r.stop.placeId,
-    hotelName: r.hotel.name, hotelMapsUrl: r.hotel.mapsUrl, hotelLat: r.hotel.lat, hotelLng: r.hotel.lng, hotelPlaceId: r.hotel.placeId, hotelAddress: r.hotel.address || "", hotelBooked: r.hotelBooked, hotelTags: r.hotelTags || "",
+    hotelName: r.hotel.name, hotelMapsUrl: r.hotel.mapsUrl, hotelLat: r.hotel.lat, hotelLng: r.hotel.lng, hotelPlaceId: r.hotel.placeId, hotelAddress: r.hotel.address || "", hotelBooked: r.hotelBooked, hotelBreakfast: r.hotel.name ? !!r.hotelBreakfast : null,
     ...(r.hotel.placeId !== x.hotelPlaceId ? { hotelAddrVi: "" } : {}),
   };
   let id = x.id;

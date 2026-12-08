@@ -3,21 +3,17 @@ import { esc, safeUrl } from "./utils.js";
 import { I } from "./ui.js";
 import { hotelDetails } from "./places.js";
 
-const chip = (ok, label) => ok === true ? `<span class="hc ok">${I.check}${label}</span>` : ok === false ? `<span class="hc no">${I.x}${label}</span>` : "";
-
 function card(h, x) {
   const stars = h.rating != null ? `<span class="ht-rate"><b>★ ${h.rating.toFixed(1).replace(".", ",")}</b>${h.count ? ` · ${h.count.toLocaleString("fr-FR")} avis Google` : ""}</span>` : "";
-  const access = [chip(h.access.entrance, "Entrée accessible en fauteuil"), chip(h.access.parking, "Parking accessible"), chip(h.access.restroom, "Toilettes accessibles"), chip(h.access.seating, "Places assises accessibles")].join("");
-  const services = [chip(h.breakfast, "Petit-déjeuner"), h.parking ? chip(true, h.parking === "free" ? "Parking gratuit" : "Parking payant") : "", chip(h.dogs, "Animaux acceptés"), chip(h.kids, "Adapté aux enfants"),
-    ...(x.hotelTags || "").split(",").map((t) => t.trim()).filter(Boolean).map((t) => `<span class="hc mine">${esc(t)}</span>`)].join("");
+  // Petit-déjeuner : oui ou non, réglé à la main dans le formulaire de l'étape
+  const bf = x.hotelBreakfast === true ? `<span class="hc ok">${I.check}Petit-déjeuner inclus</span>` : x.hotelBreakfast === false ? `<span class="hc no">Sans petit-déjeuner</span>` : "";
   const by = [...new Set(h.photos.map((p) => p.by).filter(Boolean))].slice(0, 3).join(", ");
   return `${h.photos.length ? `<div class="ht-photos n${h.photos.length}">${h.photos.map((p, i) => `<img src="${esc(p.url)}" alt="${i ? "" : "Photo de " + esc(h.name)}" ${i ? 'loading="lazy"' : ""} decoding="async">`).join("")}</div>` : ""}
     <div class="ht-body">
       ${stars}
       ${h.summary ? `<p class="ht-sum">${esc(h.summary)}</p>` : ""}
       ${h.address ? `<p class="ht-addr">${I.pin || ""}${esc(h.address)}</p>` : ""}
-      ${services ? `<div class="ht-k">Services</div><div class="ht-chips">${services}</div>` : ""}
-      ${access ? `<div class="ht-k">Accessibilité</div><div class="ht-chips">${access}</div>` : ""}
+      ${bf ? `<div class="ht-chips">${bf}</div>` : ""}
       <div class="row wrap gap-s ht-btns">
         ${h.phone ? `<a class="btn btn-soft btn-sm" href="tel:${esc(h.phone.replace(/[^\d+]/g, ""))}">Appeler</a>` : ""}
         ${safeUrl(h.website) ? `<a class="btn btn-soft btn-sm" href="${esc(h.website)}" target="_blank" rel="noopener">Site de l'hôtel</a>` : ""}
