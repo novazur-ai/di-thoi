@@ -4,13 +4,17 @@ import { sectionHead } from "./parts.js";
 
 export const APP = {
   name: "DiThoi",
-  version: "0.13.1", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
+  version: "0.13.2", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
   // Même adresse que l'app : le manifeste et les fichiers sont publiés ensemble par GitHub Pages
   manifestUrl: new URL("../version.json", import.meta.url).href,
 };
 
 // Entrée la plus récente EN PREMIER
 export const CHANGELOG = [
+  {
+    version: "0.13.2", date: "2026-12-08", type: "mineur",
+    changes: ["Itinéraire : en-tête d'étape allégé, avec l'étape précédente, le nombre de nuits sur place et l'étape suivante sur une seule ligne ; Google Maps et Modifier deviennent deux boutons ronds en haut"],
+  },
   {
     version: "0.13.1", date: "2026-12-08", type: "mineur",
     changes: ["« Payé par » : nouveau choix « Compte commun », pour une dépense et pour une réservation d'hôtel"],

@@ -77,7 +77,7 @@ export function renderCarte(ctx) {
   // En-tête du panneau (visible même replié)
   const n = stops.length, nn = stops.reduce((a, x) => a + nights(x), 0);
   document.getElementById("sheetPeek").innerHTML = sel
-    ? `<strong>${esc(sel.name)}</strong><small>${esc(stopDates(sel))}</small>`
+    ? `<strong>${esc(sel.name)}</strong><small>${esc(sel.arrive && sel.depart ? `${fmtShort(sel.arrive)} → ${fmtShort(sel.depart)}` : stopDates(sel))}</small>`
     : `<strong>Notre itinéraire</strong><small>${n} étape${n > 1 ? "s" : ""}${nn ? ` · ${nn} nuits` : ""}</small>`;
 }
 
@@ -141,15 +141,19 @@ function stopDetail(ctx, x) {
   const hotelGeo = hasGeo({ lat: x.hotelLat, lng: x.hotelLng }) ? { lat: x.hotelLat, lng: x.hotelLng } : null;
   // Navigation d'une étape à l'autre (flèches, ou glisser à gauche / à droite)
   const all = sortStops(d.stops), i = all.findIndex((s) => s.id === x.id), prev = all[i - 1], next = all[i + 1];
+  // Nom court sur les côtés (« Hanoï (retour) » → « Hanoï ») pour tenir sur une ligne
+  const short = (s) => String(s.name || "").replace(/\s*\(.*?\)\s*/g, " ").trim() || s.name;
   const navBtn = (s, dir) => s
-    ? `<button type="button" class="sn-b ${dir}" data-act="stopOpen" data-id="${esc(s.id)}" aria-label="Étape ${dir === "prev" ? "précédente" : "suivante"} : ${esc(s.name)}">${dir === "prev" ? I.back : ""}<span>${esc(s.name)}</span>${dir === "next" ? I.chev : ""}</button>`
+    ? `<button type="button" class="sn-b ${dir}" data-act="stopOpen" data-id="${esc(s.id)}" aria-label="Étape ${dir === "prev" ? "précédente" : "suivante"} : ${esc(s.name)}">${dir === "prev" ? I.back : ""}<span>${esc(short(s))}</span>${dir === "next" ? I.chev : ""}</button>`
     : `<span class="sn-b off"></span>`;
-  return `<div class="detail-head"><button type="button" class="back" data-act="stopClose">${I.back} Itinéraire</button>${statusBadge(stopStatus(x, today))}</div>
-    ${all.length > 1 ? `<div class="stop-nav">${navBtn(prev, "prev")}<span class="sn-n">${i + 1} / ${all.length}</span>${navBtn(next, "next")}</div>` : ""}
-    <div class="row wrap gap-s">
-      ${extLink(mapsLink(x), `${I.map} Google Maps`, "btn btn-soft btn-sm")}
-      <button type="button" class="btn btn-soft btn-sm" data-act="stopEdit" data-id="${esc(x.id)}">${I.edit} Modifier</button>
-    </div>
+  const n = nights(x);
+  return `<div class="detail-head"><button type="button" class="back" data-act="stopClose">${I.back} Itinéraire</button>
+      <span class="dh-acts">${statusBadge(stopStatus(x, today))}
+        <a class="icon-btn round" href="${esc(mapsLink(x))}" target="_blank" rel="noopener" aria-label="Ouvrir dans Google Maps" title="Google Maps">${I.map}</a>
+        <button type="button" class="icon-btn round" data-act="stopEdit" data-id="${esc(x.id)}" aria-label="Modifier l'étape" title="Modifier">${I.edit}</button></span></div>
+    <div class="stop-nav">${navBtn(prev, "prev")}
+      <span class="sn-c"><strong>${n ? `${n} nuit${n > 1 ? "s" : ""}` : "Dates à fixer"}</strong>${all.length > 1 ? `<small>Étape ${i + 1} / ${all.length}</small>` : ""}</span>
+      ${navBtn(next, "next")}</div>
     <div class="card-line">${I.home}<div class="grow"><small>Hébergement</small><strong>${esc(x.hotelName || "À définir")}</strong></div>
       ${x.hotelName ? `<span class="status ${x.hotelBooked ? "st-done" : "st-warn"}">${x.hotelBooked ? "Réservé" : "À réserver"}</span>` : ""}
       ${x.hotelName || hotelGeo ? `<a class="link strong" target="_blank" rel="noopener" href="${esc(x.hotelMapsUrl || directionsLink(hotelGeo || { hotelName: x.hotelName + " " + x.name }))}">Y aller</a>` : ""}${hotelGeo ? grabBtn(hotelGeo, "link strong") : ""}</div>
