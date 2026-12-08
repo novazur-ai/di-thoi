@@ -5,6 +5,12 @@
    "file": "2026-12-07-vols.json",
    "title": "Vols China Eastern, bagages et assurance",
    "at": "2026-12-07"
+  },
+  {
+   "id": "2026-12-08-itineraire",
+   "file": "2026-12-08-itineraire.json",
+   "title": "Itinéraire : 6 étapes et trajets à réserver",
+   "at": "2026-12-08"
   }
  ]
 }
