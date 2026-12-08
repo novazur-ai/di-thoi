@@ -4,13 +4,17 @@ import { sectionHead } from "./parts.js";
 
 export const APP = {
   name: "DiThoi",
-  version: "0.12.1", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
+  version: "0.12.2", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
   // Même adresse que l'app : le manifeste et les fichiers sont publiés ensemble par GitHub Pages
   manifestUrl: new URL("../version.json", import.meta.url).href,
 };
 
 // Entrée la plus récente EN PREMIER
 export const CHANGELOG = [
+  {
+    version: "0.12.2", date: "2026-12-08", type: "mineur",
+    changes: ["Fiche hôtel : touchez une photo pour l'afficher en grand, puis glissez pour voir les suivantes"],
+  },
   {
     version: "0.12.1", date: "2026-12-08", type: "mineur",
     changes: ["Fiche hôtel : sections Services et Accessibilité retirées ; à la place, « Petit-déjeuner inclus » oui ou non, à cocher quand on saisit l'hôtel"],
