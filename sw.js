@@ -1,10 +1,10 @@
 // Service worker : garde l'app (et les fonds de carte déjà vus) disponibles sans réseau.
 // Les données du voyage, elles, sont mises en cache par Firestore.
-const VERSION = "di-thoi-v24";
+const VERSION = "di-thoi-v25";
 const SHELL = [
   "./", "./index.html", "./css/app.css", "./manifest.webmanifest",
   "./js/app.js", "./js/config.js", "./js/store.js", "./js/utils.js", "./js/ui.js", "./js/parts.js",
-  "./js/map.js", "./js/photos.js", "./js/views-trip.js", "./js/views-plan.js", "./js/views-money.js", "./js/bible.js", "./js/nav.js", "./js/sheet.js", "./js/voice.js", "./js/presence.js", "./js/geo.js", "./js/places.js", "./js/version.js", "./js/countdown.js", "./js/driver.js", "./js/transit.js", "./js/share.js", "./js/lifecycle.js", "./js/weather.js", "./js/offline.js", "./js/notify.js", "./js/recap.js", "./js/book.js", "./js/wrapped.js", "./js/net.js", "./js/drag.js", "./js/search.js", "./js/backup.js", "./js/guide.js", "./js/inbox.js", "./js/hotel.js",
+  "./js/map.js", "./js/photos.js", "./js/views-trip.js", "./js/views-plan.js", "./js/views-money.js", "./js/bible.js", "./js/nav.js", "./js/sheet.js", "./js/voice.js", "./js/presence.js", "./js/geo.js", "./js/places.js", "./js/version.js", "./js/countdown.js", "./js/driver.js", "./js/transit.js", "./js/share.js", "./js/lifecycle.js", "./js/weather.js", "./js/offline.js", "./js/notify.js", "./js/recap.js", "./js/book.js", "./js/wrapped.js", "./js/net.js", "./js/drag.js", "./js/search.js", "./js/backup.js", "./js/guide.js", "./js/inbox.js", "./js/hotel.js", "./js/hotels-cmp.js",
   "./icons/icon-192.png", "./icons/icon-512.png",
   "./vendor/leaflet/leaflet.js", "./vendor/leaflet/leaflet.css", "./vendor/leaflet/images/marker-icon.png", "./vendor/leaflet/images/marker-shadow.png", "./vendor/leaflet/images/layers.png",
   "./fonts/plus-jakarta-sans-latin-wght-normal.woff2", "./fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2", "./fonts/plus-jakarta-sans-vietnamese-wght-normal.woff2",

@@ -191,6 +191,8 @@ export const planActions = {
 // =====================================================================
 //  RÉGLAGES
 // =====================================================================
+// Tuile « Hôtels » : étapes dont l'hôtel est réservé dans le comparateur
+const hotelsLine = (ctx) => `${ctx.d.stops.filter((s) => (ctx.d.hotels || []).some((h) => h.stopId === s.id && h.booked)).length}/${ctx.d.stops.length} réservés`;
 export function renderReglages(ctx) {
   const { s, store, me } = ctx;
   const share = s.share || {};
@@ -202,6 +204,7 @@ export function renderReglages(ctx) {
     <div class="menu-tiles">
       <a class="menu-t" href="#/avant"><span class="tr-ic">${I.check}</span><strong>Avant de partir</strong><small>${tDone}/${tasks.length} tâches</small></a>
       <a class="menu-t" href="#/budget"><span class="tr-ic">${I.wallet}</span><strong>Budget</strong><small>${eur(spent)}${s.budgetTotal ? " / " + eur(s.budgetTotal) : ""}</small></a>
+      <a class="menu-t" href="#/hotels"><span class="tr-ic">${I.home}</span><strong>Hôtels</strong><small>${hotelsLine(ctx)}</small></a>
       <a class="menu-t" href="#/apres"><span class="tr-ic">${I.image}</span><strong>Après le voyage</strong><small>${ctx.d.photos.length} photos</small></a>
       <a class="menu-t" href="#/historique"><span class="tr-ic">${I.clock}</span><strong>Historique</strong><small>Derniers ajouts</small></a>
       <button type="button" class="menu-t" data-act="replay"><span class="tr-ic">${I.play}</span><strong>Rejouer le voyage</strong><small>Sur la carte</small></button>

@@ -4,13 +4,21 @@ import { sectionHead } from "./parts.js";
 
 export const APP = {
   name: "DiThoi",
-  version: "0.12.2", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
+  version: "0.13.0", // doit TOUJOURS correspondre à version.json au moment de la mise en ligne
   // Même adresse que l'app : le manifeste et les fichiers sont publiés ensemble par GitHub Pages
   manifestUrl: new URL("../version.json", import.meta.url).href,
 };
 
 // Entrée la plus récente EN PREMIER
 export const CHANGELOG = [
+  {
+    version: "0.13.0", date: "2026-12-08", type: "fonctionnalité",
+    changes: [
+      "Nouvelle page « Hôtels » (dans le Menu) : comparez Booking et Agoda étape par étape, à deux et en direct",
+      "Score sur 100, classement, barres de prix avec le trait du budget, hôtel retenu puis réservé",
+      "Un hôtel marqué réservé peut être reporté dans l'étape et dans le budget sans ressaisie",
+    ],
+  },
   {
     version: "0.12.2", date: "2026-12-08", type: "mineur",
     changes: ["Fiche hôtel : touchez une photo pour l'afficher en grand, puis glissez pour voir les suivantes"],

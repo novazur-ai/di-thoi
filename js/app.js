@@ -33,7 +33,7 @@ const ctx = {
 // Actions qui modifient les données : refusées aux invités en lecture seule
 const EDIT_ACTS = new Set(["checkin", "docDel", "expAdd", "expEdit", "ideaAdd", "ideaEdit", "ideaPlan", "itemAdd", "itemEdit", "itemToggle",
   "linkAdd", "linkEdit", "notifKind", "notifOn", "notifOff", "rateUpdate", "settingsEdit", "sharePublish", "shareStop", "stopAdd", "stopEdit",
-  "taskAdd", "taskEdit", "taskToggle", "trAdd", "trEdit", "trCheckin", "backupPick", "backupRestore", "inboxCheck", "inboxKey"]);
+  "taskAdd", "taskEdit", "taskToggle", "trAdd", "trEdit", "trCheckin", "backupPick", "backupRestore", "inboxCheck", "inboxKey", "cmpAdd", "cmpPick", "cmpBook", "cmpDel"]);
 const ACTIONS = { ...tripActions, ...countdownActions, ...driverActions, ...transitActions };
 
 // Chargement à la demande : seule la page d'accueil (carte + planning) est chargée au lancement.
@@ -42,7 +42,7 @@ const LAZY = {
   plan: () => import("./views-plan.js"), money: () => import("./views-money.js"), bible: () => import("./bible.js"),
   recap: () => import("./recap.js"), wrapped: () => import("./wrapped.js"), notify: () => import("./notify.js"),
   photos: () => import("./photos.js"), offline: () => import("./offline.js"),
-  inbox: () => import("./inbox.js"), hotel: () => import("./hotel.js"), search: () => import("./search.js"), backup: () => import("./backup.js"), guide: () => import("./guide.js"),
+  inbox: () => import("./inbox.js"), hotel: () => import("./hotel.js"), search: () => import("./search.js"), backup: () => import("./backup.js"), guide: () => import("./guide.js"), cmp: () => import("./hotels-cmp.js"),
 };
 const mods = {}, loading = {};
 function load(name) {
@@ -52,7 +52,7 @@ function load(name) {
   }).catch((e) => { delete loading[name]; throw e; }));
 }
 const loadAll = () => Promise.all(Object.keys(LAZY).map(load));
-const TAB_MOD = { avant: "plan", reglages: "plan", historique: "plan", budget: "money", apres: "money", bible: "bible", resume: "recap" };
+const TAB_MOD = { avant: "plan", reglages: "plan", historique: "plan", budget: "money", apres: "money", bible: "bible", resume: "recap", hotels: "cmp" };
 
 // Suppression avec « Annuler » pendant 5 secondes
 ctx.del = (col, id, label = "Supprimé") => {
@@ -61,7 +61,7 @@ ctx.del = (col, id, label = "Supprimé") => {
   if (x) toast(label, 5000, { label: "Annuler", fn: () => store.restore(col, x) });
 };
 const NAV_TABS = ["programme", "carte", "bible"];
-const TABS = [...NAV_TABS, "avant", "budget", "apres", "reglages", "historique", "resume"];
+const TABS = [...NAV_TABS, "avant", "budget", "apres", "reglages", "historique", "resume", "hotels"];
 
 const route = () => {
   const [tab = "carte", arg = ""] = location.hash.replace(/^#\/?/, "").split("/");
@@ -86,9 +86,10 @@ function renderView() {
   const isMap = t === "carte";
   const wide = isWide();
   document.body.classList.toggle("wide", wide);
-  $("mapView").hidden = !isMap && !wide;
+  const full = t === "hotels"; // comparateur d'hôtels : pleine largeur sur ordinateur, sans la carte
+  $("mapView").hidden = !isMap && (!wide || full);
   $("view").hidden = isMap;
-  if (wide && !isMap) renderCarte(ctx); // la carte reste affichée à gauche de la page
+  if (wide && !isMap && !full) renderCarte(ctx); // la carte reste affichée à gauche de la page
   // Glissement entre onglets : seule la page arrive en glissant (la carte s'affiche directement,
   // l'animer en entier est lourd pour le téléphone). Le débordement est coupé en CSS (overflow-x: clip).
   if (slideDir && !isMap && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -102,7 +103,9 @@ function renderView() {
   const same = view.dataset.key === key;
   // Ne pas redessiner pendant qu'on tape dans un champ de la page : on attend qu'il perde le focus
   const a = document.activeElement;
-  if (same && a && view.contains(a) && a.matches("input, textarea")) {
+  // (sauf le comparateur d'hôtels, qui se redessine en gardant le champ en cours)
+  const keep = same && t === "hotels" ? mods.cmp?.focusKey(a, view) : null;
+  if (!keep && same && a && view.contains(a) && a.matches("input, textarea")) {
     if (!a.dataset.pendingRender) {
       a.dataset.pendingRender = "1";
       a.addEventListener("blur", () => { delete a.dataset.pendingRender; setTimeout(render, 0); }, { once: true });
@@ -118,7 +121,7 @@ function renderView() {
     load(need).then(render).catch(() => { view.innerHTML = `<div class="page"><p class="muted page-load">Page indisponible hors ligne pour l'instant. Réessayez avec du réseau.</p></div>`; });
     return;
   }
-  const { plan, money, bible, recap } = mods;
+  const { plan, money, bible, recap, cmp } = mods;
   view.innerHTML =
     t === "avant" ? plan.renderAvant(ctx)
     : t === "programme" ? renderProgramme(ctx, arg)
@@ -127,9 +130,11 @@ function renderView() {
     : t === "bible" ? bible.renderBible(ctx)
     : t === "historique" ? plan.renderHistorique(ctx)
     : t === "resume" ? recap.renderResume(ctx, arg)
+    : t === "hotels" ? cmp.renderHotels(ctx)
     : plan.renderReglages(ctx);
   view.dataset.key = key;
   if (wide) view.scrollTop = same ? y : 0; else window.scrollTo(0, same ? y : 0);
+  if (keep) cmp.refocus(ctx, view, keep);
   if (t === "programme") afterProgramme();
   if (t === "resume") recap.afterResume(ctx);
 }
@@ -264,15 +269,18 @@ document.addEventListener("submit", (e) => {
 });
 document.addEventListener("toggle", (e) => {
   if (e.target.matches?.("details[data-sos]")) ctx.ui.sosOpen = e.target.open;
+  if (e.target.closest?.(".cmp")) mods.cmp?.onToggle(e.target);
 }, true);
 
 document.addEventListener("input", (e) => {
   if (e.target.matches("[data-conv]")) mods.bible?.onConvInput(ctx, e.target);
+  if (e.target.closest(".cmp")) mods.cmp?.onInput(e.target);
 });
 
 document.addEventListener("change", async (e) => {
   const el = e.target;
   if (el.matches("select[data-act]")) return ACTIONS[el.dataset.act]?.(ctx, el);
+  if (el.dataset.f && el.closest(".cmp")) return mods.cmp?.onChange(ctx, el);
   if (!el.matches("input[data-upload]") || !el.files?.length) return;
   if (store.ro) { el.value = ""; return toast("Accès en lecture seule 👀"); }
   const files = [...el.files];

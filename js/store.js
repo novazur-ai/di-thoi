@@ -2,7 +2,7 @@
 import { FIREBASE_CONFIG, TRAVELERS, GUESTS, TRIP_ID, FIREBASE_VERSION } from "./config.js";
 import { uid } from "./utils.js";
 
-export const COLLECTIONS = ["stops", "items", "tasks", "transports", "expenses", "photos", "checkins", "ideas", "docs", "links", "presence"];
+export const COLLECTIONS = ["stops", "items", "tasks", "transports", "expenses", "photos", "checkins", "ideas", "docs", "links", "presence", "hotels"];
 // Collections dont les ajouts apparaissent dans l'historique
 const LOGGED = {
   stops: (d) => `a ajouté l'étape « ${d.name} »`,

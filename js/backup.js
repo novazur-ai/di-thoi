@@ -4,7 +4,7 @@
 import { esc } from "./utils.js";
 import { toast, confirmBox } from "./ui.js";
 
-const COLS = ["stops", "items", "expenses", "transports", "tasks", "ideas", "links"];
+const COLS = ["stops", "items", "expenses", "transports", "tasks", "ideas", "links", "hotels"];
 const SETTINGS = ["title", "startDate", "endDate", "budgetTotal", "vndPerEur", "marginIntl", "marginDomestic"];
 const KEY = "dithoi-backups-v1", WEEK = 7 * 86400000, MAX = 5;
 
@@ -41,7 +41,7 @@ function parse(obj) {
   for (const c of COLS) data[c] = (Array.isArray(src[c]) ? src[c] : []).filter((x) => x && typeof x.id === "string");
   const st = obj.settings || src.settings || {}, settings = {};
   for (const k of SETTINGS) if (st[k] != null) settings[k] = st[k];
-  return { at: obj.at || Date.parse(obj.exportedAt) || Date.now(), data, settings, add: obj.mode === "ajout", title: String(obj.title || "") };
+  return { at: obj.at || Date.parse(obj.exportedAt) || Date.now(), data, settings, has: COLS.filter((c) => Array.isArray(src[c])), add: obj.mode === "ajout", title: String(obj.title || "") };
 }
 
 // Fichier d'ajout : complète le voyage sans rien supprimer (un élément déjà présent est mis à jour)
@@ -50,7 +50,11 @@ async function applyAdd(ctx, snap) {
   const ok = await confirmBox(`Ajouter « ${snap.title || "ces éléments"} » au voyage ? ${n} élément${n > 1 ? "s" : ""}${Object.keys(snap.settings).length ? " et les dates du voyage" : ""}. Rien n'est supprimé.`, "Ajouter");
   if (!ok) return false;
   keep(ctx, "avant restauration");
-  for (const c of COLS) for (const x of snap.data[c]) ctx.store.restore(c, { ...x, by: x.by || ctx.store.me.id, createdAt: x.createdAt || Date.now() });
+  for (const c of COLS) for (const x of snap.data[c]) {
+    // Hôtels du comparateur : un relevé complète la fiche existante (on garde vos coups de cœur, « retenu », « réservé »)
+    const old = c === "hotels" ? (ctx.d.hotels || []).find((h) => h.id === x.id) : null;
+    ctx.store.restore(c, { ...old, ...x, by: old?.by || x.by || ctx.store.me.id, createdAt: old?.createdAt || x.createdAt || Date.now() });
+  }
   if (Object.keys(snap.settings).length) ctx.store.saveSettings(snap.settings);
   toast("Ajouté au voyage ✓", 4000);
   ctx.render();
@@ -65,7 +69,7 @@ async function apply(ctx, snap) {
   const ok = await confirmBox(`Restaurer la sauvegarde du ${when} ? Elle contient ${snap.data.stops.length} étapes, ${snap.data.items.length} activités et ${snap.data.expenses.length} dépenses. Les textes actuels du voyage seront remplacés (photos et documents non touchés).`, "Restaurer");
   if (!ok) return;
   keep(ctx, "avant restauration"); // filet de sécurité : la restauration est elle-même annulable
-  for (const c of COLS) {
+  for (const c of snap.has || COLS) { // une liste absente du fichier (ancienne sauvegarde) n'est pas touchée
     const ids = new Set(snap.data[c].map((x) => x.id));
     for (const x of [...(ctx.d[c] || [])]) if (!ids.has(x.id)) ctx.store.remove(c, x.id);
     for (const x of snap.data[c]) ctx.store.restore(c, x);
