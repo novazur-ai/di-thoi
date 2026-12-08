@@ -77,3 +77,28 @@ export async function placeInVietnamese(placeId) {
   await place.fetchFields({ fields: ["displayName", "formattedAddress"] });
   return { name: place.displayName || "", address: place.formattedAddress || "" };
 }
+
+// Fiche d'un hôtel : photos, note, contact, accessibilité, services connus de Google.
+// Gardée en mémoire le temps de la session (les conditions de Google interdisent de stocker ces données).
+const FULL = ["displayName", "formattedAddress", "photos", "rating", "userRatingCount", "websiteURI", "internationalPhoneNumber",
+  "accessibilityOptions", "editorialSummary", "parkingOptions", "servesBreakfast", "allowsDogs", "isGoodForChildren"];
+const SAFE = ["displayName", "formattedAddress", "photos", "rating", "userRatingCount", "websiteURI", "internationalPhoneNumber", "accessibilityOptions"];
+const hotelCache = new Map();
+export function hotelDetails(placeId) {
+  if (!hotelCache.has(placeId)) hotelCache.set(placeId, (async () => {
+    const lib = await loadPlaces();
+    let p = new lib.Place({ id: placeId, requestedLanguage: "fr" });
+    try { await p.fetchFields({ fields: FULL }); }
+    catch { p = new lib.Place({ id: placeId, requestedLanguage: "fr" }); await p.fetchFields({ fields: SAFE }); } // champ refusé : on se limite au socle
+    const a = p.accessibilityOptions || {}, k = p.parkingOptions || {};
+    return {
+      name: p.displayName || "", address: p.formattedAddress || "", rating: p.rating ?? null, count: p.userRatingCount ?? null,
+      website: p.websiteURI || "", phone: p.internationalPhoneNumber || "", summary: p.editorialSummary || "",
+      photos: (p.photos || []).slice(0, 4).map((ph) => ({ url: ph.getURI({ maxWidth: 900, maxHeight: 700 }), by: ph.authorAttributions?.[0]?.displayName || "" })),
+      access: { entrance: a.hasWheelchairAccessibleEntrance, parking: a.hasWheelchairAccessibleParking, restroom: a.hasWheelchairAccessibleRestroom, seating: a.hasWheelchairAccessibleSeating },
+      parking: Object.entries(k).some(([n, v]) => v && /Free/i.test(n)) ? "free" : Object.values(k).some(Boolean) ? "paid" : null,
+      breakfast: p.servesBreakfast, dogs: p.allowsDogs, kids: p.isGoodForChildren,
+    };
+  })().catch((e) => { hotelCache.delete(placeId); throw e; }));
+  return hotelCache.get(placeId);
+}

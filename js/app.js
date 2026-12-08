@@ -42,7 +42,7 @@ const LAZY = {
   plan: () => import("./views-plan.js"), money: () => import("./views-money.js"), bible: () => import("./bible.js"),
   recap: () => import("./recap.js"), wrapped: () => import("./wrapped.js"), notify: () => import("./notify.js"),
   photos: () => import("./photos.js"), offline: () => import("./offline.js"),
-  inbox: () => import("./inbox.js"), search: () => import("./search.js"), backup: () => import("./backup.js"), guide: () => import("./guide.js"),
+  inbox: () => import("./inbox.js"), hotel: () => import("./hotel.js"), search: () => import("./search.js"), backup: () => import("./backup.js"), guide: () => import("./guide.js"),
 };
 const mods = {}, loading = {};
 function load(name) {
@@ -72,7 +72,10 @@ const route = () => {
 function render() {
   renderView();
   syncTicker();
-  idle(() => { fillWeather(); if (route().tab === "avant") mods.offline?.syncDocs(ctx); }); // compte à rebours : minuterie seulement s'il est à l'écran
+  idle(() => {
+    fillWeather(); if (route().tab === "avant") mods.offline?.syncDocs(ctx);
+    if (document.querySelector("[data-hotel]:not([data-done])")) load("hotel").then((m) => m.fillHotels(ctx)).catch(() => {});
+  }); // compte à rebours : minuterie seulement s'il est à l'écran
 }
 function renderView() {
   const { tab, arg } = route();
