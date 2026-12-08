@@ -222,11 +222,9 @@ export function renderProgramme(ctx, arg) {
       ${rows.map((r) => r.timed
         ? `<div class="tl-row"><span class="tl-t accent">${esc(r.timed.time || "")}</span>${itemCard(r.timed, true)}</div>`
         : `<div class="tl-row" data-drop-slot="${r.slot.id}"><span class="tl-t">${r.slot.label}</span><div class="tl-col">${r.items.map((it) => itemCard(it)).join("")}
-            ${r.items.length ? "" : `<button type="button" class="it add" data-act="itemAdd" data-date="${day}" data-slot="${r.slot.id}">+ Ajouter</button>`}</div></div>`).join("")}
-      <div class="tl-row"><span class="tl-t"></span><div class="row wrap gap-s">
-        <button type="button" class="btn btn-ghost btn-sm" data-act="itemAdd" data-date="${day}" data-slot="heure">${I.clock} Ajouter un créneau horaire</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-act="itemAdd" data-date="${day}" data-slot="matin">${I.plus} Ajouter une activité</button></div></div>
+            ${r.items.length ? "" : `<button type="button" class="slot-free" data-act="itemAdd" data-date="${day}" data-slot="${r.slot.id}" aria-label="Ajouter une activité : ${esc(r.slot.label)}"><span></span>${I.plus}</button>`}</div></div>`).join("")}
     </div>
+    <button type="button" class="fab fab-round" data-act="itemAdd" data-date="${day}" data-slot="matin" aria-label="Ajouter une activité" title="Ajouter une activité">${I.plus}</button>
     <div class="sec-head"><h2>Photos du jour · ${photos.length}</h2>${uploadBtn("photos", { date: day, label: "+ Photos", cls: "btn btn-soft btn-sm" })}</div>
     ${favHero(photos)}
     ${photos.length ? photoGrid(photos, { limit: 12 }) : '<p class="muted">Les photos prises ce jour-là se rangent ici automatiquement.</p>'}
