@@ -4,7 +4,7 @@ import {
   esc, eur, vnd, todayISO, fmtDayLong, fmtShort, fmtFull, daysOfTrip, sortStops, routeKm, SLOTS, slotTime, safeUrl, hasGeo, mapsLink, download, stopForDate, isISO,
 } from "./utils.js";
 import { I, form, toast, confirmBox, lightbox } from "./ui.js";
-import { avatar, trav, photoGrid, empty, sectionHead, uploadBtn, stopDates, extLink } from "./parts.js";
+import { avatar, trav, PAYERS, JOINT, photoGrid, empty, sectionHead, uploadBtn, stopDates, extLink } from "./parts.js";
 import { tripImage, createMap, drawTrip, fitTrip } from "./map.js";
 
 export const CATS = [
@@ -27,7 +27,7 @@ export function renderBudget(ctx) {
   const plan = +s.budgetTotal || 0;
   const pct = plan ? Math.min(100, (total / plan) * 100) : 0;
   const byCat = CATS.map((c) => ({ ...c, v: exp.filter((e) => (e.category || "autre") === c.value).reduce((a, e) => a + e.eur, 0) })).filter((c) => c.v > 0);
-  const paid = TRAVELERS.map((t) => ({ t, v: exp.filter((e) => e.payer === t.id).reduce((a, e) => a + e.eur, 0) }));
+  const paid = PAYERS.map((t) => ({ t, v: exp.filter((e) => e.payer === t.id).reduce((a, e) => a + e.eur, 0) })).filter((p) => p.t.id !== JOINT.id || p.v > 0);
   const groups = {};
   [...d.expenses].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0)).forEach((e) => (groups[e.date || ""] ||= []).push(e));
 
@@ -39,7 +39,7 @@ export function renderBudget(ctx) {
       ${plan ? `<div class="bar lg ${total > plan ? "over" : ""}"><div style="width:${pct}%"></div></div>` : ""}
       ${total ? `<div class="stack">${byCat.map((c) => `<div style="flex:${c.v};background:${c.color}" title="${esc(c.label)}"></div>`).join("")}</div>
       <div class="legend">${byCat.map((c) => `<span><i style="background:${c.color}"></i>${esc(c.label)} ${Math.round((c.v / total) * 100)} %</span>`).join("")}</div>` : ""}
-      <div class="paid">${paid.map((p) => `<span>${avatar(p.t.id, 22)} ${esc(p.t.name)} a payé <b>${eur(p.v)}</b></span>`).join("")}</div>
+      <div class="paid">${paid.map((p) => `<span>${avatar(p.t.id, 22)} ${esc(p.t.name)}${p.t.id === JOINT.id ? " :" : " a payé"} <b>${eur(p.v)}</b></span>`).join("")}</div>
     </section>
     <div class="rate small muted">${s.vndPerEur ? `1 € = ${Math.round(s.vndPerEur).toLocaleString("fr-FR")} ₫${s.rateDate ? ` · taux du ${esc(new Date(s.rateDate).toLocaleDateString("fr-FR"))}` : " · saisi à la main"}` : "Taux € / ₫ pas encore renseigné."}
       <button type="button" class="link" data-act="rateUpdate">Mettre à jour</button> · <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></div>
@@ -61,7 +61,7 @@ async function expForm(ctx, x = {}) {
       { name: "label", label: "Quoi ?", value: x.label, placeholder: "ex. Dîner (facultatif)" },
       { name: "amount", label: "Montant", type: "number", required: true, value: x.amount ?? "" },
       { name: "currency", label: "Devise", type: "select", value: x.currency || "VND", options: [{ value: "VND", label: "Dong (₫)" }, { value: "EUR", label: "Euro (€)" }] },
-      { name: "payer", label: "Payé par", type: "select", value: x.payer || ctx.me.id, options: TRAVELERS.map((t) => ({ value: t.id, label: t.name })) },
+      { name: "payer", label: "Payé par", type: "select", value: x.payer || ctx.me.id, options: PAYERS.map((t) => ({ value: t.id, label: t.name })) },
       { name: "category", label: "Catégorie", type: "select", value: x.category || "repas", options: [...CATS, ...(x.category === "remboursement" ? [{ value: "remboursement", label: "Remboursement" }] : [])] },
       { name: "date", label: "Date", type: "date", value: x.date || todayISO() },
     ],

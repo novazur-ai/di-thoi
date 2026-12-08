@@ -3,7 +3,7 @@
 import { esc, sortStops, isISO, diffDays, fmtDay } from "./utils.js";
 import { I, toast, form } from "./ui.js";
 import { TRAVELERS } from "./config.js";
-import { trav, avatar } from "./parts.js";
+import { trav, avatar, PAYERS } from "./parts.js";
 
 // Identifiants de ville Agoda (relevés sur agoda.com le 7 déc. 2026)
 const AGODA = { "hanoi": 2758, "ho chi minh": 13170, "ho chi minh city": 13170, "saigon": 13170, "da nang": 16440, "hoi an": 16552, "hue": 3738, "ninh binh": 17245, "sapa": 17160, "ha long": 17182, "cat ba": 17243, "ha giang": 204060, "phu quoc": 17188, "nha trang": 2679, "da lat": 15932, "dalat": 15932, "can tho": 16079, "phong nha": 228387, "quy nhon": 17242, "con dao": 105652, "mai chau": 226263, "dong hoi": 18866, "vung tau": 17190, "phan thiet": 16264, "chau doc": 17162, "cao bang": 204057, "moc chau": 226464, "hai phong": 17161 };
@@ -333,7 +333,7 @@ async function afterBooked(ctx, st, s, h) {
     fields: [
       { name: "site", label: "Réservé sur", type: "select", value: site, options: [{ value: "Booking", label: "Booking" }, { value: "Agoda", label: "Agoda" }] },
       { name: "amount", label: "Montant payé (€)", type: "number", value: r.ready ? Math.round(price(h, site === "Booking" ? "b" : "a") ?? r.best) : "" },
-      { name: "payer", label: "Payé par", type: "select", value: ctx.me.id, options: TRAVELERS.map((t) => ({ value: t.id, label: t.name })) },
+      { name: "payer", label: "Payé par", type: "select", value: ctx.me.id, options: PAYERS.map((t) => ({ value: t.id, label: t.name })) },
       { name: "toStop", label: "Ajouter l'hôtel à l'étape (planning)", type: "checkbox", value: true },
       { name: "toBudget", label: "Ajouter la dépense au budget", type: "checkbox", value: true },
     ],

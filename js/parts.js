@@ -3,7 +3,10 @@ import { PEOPLE, TRAVELERS } from "./config.js";
 import { esc, safeUrl, fmtShort, diffDays, grabLink, hasGeo } from "./utils.js";
 import { I } from "./ui.js";
 
-export const trav = (id) => PEOPLE.find((t) => t.id === id) || { id, name: id || "?", color: "#64748B" };
+// Compte commun : un payeur possible en plus des voyageurs
+export const JOINT = { id: "commun", name: "Compte commun", color: "#64748B" };
+export const PAYERS = [...TRAVELERS, JOINT];
+export const trav = (id) => (id === JOINT.id ? JOINT : null) || PEOPLE.find((t) => t.id === id) || { id, name: id || "?", color: "#64748B" };
 
 export const avatar = (id, size = 30) => {
   const t = trav(id);
