@@ -147,6 +147,12 @@ let slideDir = 0;
     if (!ok || document.querySelector("dialog[open]")) return;
     const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
     if (Date.now() - t0 > 700 || Math.abs(dx) < 70 || Math.abs(dx) < 1.8 * Math.abs(dy)) return;
+    // Dans une étape ouverte : glisser passe à l'étape suivante ou précédente
+    if (route().tab === "carte" && ctx.ui.stopId && e.target.closest?.("#sheetBody")) {
+      const b = document.querySelector(`.stop-nav .sn-b.${dx < 0 ? "next" : "prev"}`);
+      if (b) b.click();
+      return;
+    }
     const i = NAV_TABS.indexOf(route().tab), j = i + (dx < 0 ? 1 : -1);
     if (j < 0 || j >= NAV_TABS.length) return;
     slideDir = dx < 0 ? 1 : -1;

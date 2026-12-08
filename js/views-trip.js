@@ -139,7 +139,13 @@ function stopDetail(ctx, x) {
   const days = [];
   if (isISO(x.arrive) && isISO(x.depart)) for (let k = x.arrive; k <= x.depart; k = addDays(k, 1)) days.push(k);
   const hotelGeo = hasGeo({ lat: x.hotelLat, lng: x.hotelLng }) ? { lat: x.hotelLat, lng: x.hotelLng } : null;
+  // Navigation d'une étape à l'autre (flèches, ou glisser à gauche / à droite)
+  const all = sortStops(d.stops), i = all.findIndex((s) => s.id === x.id), prev = all[i - 1], next = all[i + 1];
+  const navBtn = (s, dir) => s
+    ? `<button type="button" class="sn-b ${dir}" data-act="stopOpen" data-id="${esc(s.id)}" aria-label="Étape ${dir === "prev" ? "précédente" : "suivante"} : ${esc(s.name)}">${dir === "prev" ? I.back : ""}<span>${esc(s.name)}</span>${dir === "next" ? I.chev : ""}</button>`
+    : `<span class="sn-b off"></span>`;
   return `<div class="detail-head"><button type="button" class="back" data-act="stopClose">${I.back} Itinéraire</button>${statusBadge(stopStatus(x, today))}</div>
+    ${all.length > 1 ? `<div class="stop-nav">${navBtn(prev, "prev")}<span class="sn-n">${i + 1} / ${all.length}</span>${navBtn(next, "next")}</div>` : ""}
     <div class="row wrap gap-s">
       ${extLink(mapsLink(x), `${I.map} Google Maps`, "btn btn-soft btn-sm")}
       <button type="button" class="btn btn-soft btn-sm" data-act="stopEdit" data-id="${esc(x.id)}">${I.edit} Modifier</button>
@@ -353,7 +359,9 @@ export function openPhoto(ctx, id) {
 export const tripActions = {
   stopOpen: (ctx, el) => {
     const x = ctx.d.stops.find((s) => s.id === el.dataset.id);
-    ctx.ui.stopId = x.id; ctx.render(); setSheet(ctx, "half");
+    const already = !!ctx.ui.stopId; // déjà dans une étape : on garde la hauteur du panneau
+    ctx.ui.stopId = x.id; ctx.render(); if (!already) setSheet(ctx, "half");
+    document.getElementById("sheetBody")?.scrollTo(0, 0);
     if (hasGeo(x)) setTimeout(() => focusOn(ctx, x), 300);
   },
   stopClose: (ctx) => { ctx.ui.stopId = null; ctx.render(); fitTrip(ctx.map, ctx.d, fitPad()); },
